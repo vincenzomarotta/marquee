@@ -2,6 +2,14 @@
 
 A standalone web client for Plex Media Server. One HTML file, no build step.
 
+![Home](screenshots/home.jpg)
+
+| Movie page | Library |
+| --- | --- |
+| ![Movie page with title logo, credits and trailers](screenshots/detail.jpg) | ![Movies library with filters](screenshots/library.jpg) |
+
+![Player with audio, subtitle, quality and speed options](screenshots/player.jpg)
+
 ## Run it
 
 Serve the folder over `localhost` (or HTTPS) and open it in a browser:
