@@ -10,6 +10,10 @@ A standalone web client for Plex Media Server. One HTML file, no build step.
 
 ![Player with audio, subtitle, quality and speed options](screenshots/player.jpg)
 
+| Skip intro | Skip credits | Up next |
+| --- | --- | --- |
+| ![Skip intro button during the opening titles](screenshots/skip-intro.jpg) | ![Skip credits button during mid-episode credits](screenshots/skip-credits.jpg) | ![Up next card at the final credits](screenshots/up-next.jpg) |
+
 ## Run it
 
 Serve the folder over `localhost` (or HTTPS) and open it in a browser:
@@ -29,7 +33,7 @@ To look around without a server, open `http://localhost:5174/?demo`.
 - Playlists, a card menu (mark watched, go to show, add to playlist) and Plex Home profiles
 - Player: direct play when the browser can decode the file, otherwise the server converts it; quality,
   audio and subtitle choice, browser-drawn subtitle files with timing adjustment, playback speed,
-  skip intro, up next across seasons, preview thumbnails, mini player
+  skip intro and credits, up next across seasons, preview thumbnails, mini player
 - Now playing: what's streaming from your server
 - Installable as an app (Chrome: "Install Marquee" in the address bar)
 

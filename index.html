@@ -585,7 +585,7 @@ const demo = (() => {
       kids[rk] = EP.map((e, j) => add({
         ratingKey: `${rk}e${j + 1}`, type: 'episode', title: e, summary, grandparentTitle: title, grandparentRatingKey: sk, parentRatingKey: rk,
         parentIndex: n, index: j + 1, duration: (42 + j) * 60000, contentRating: 'TV-14', Media: media(i + j), Role: show.Role.slice(0, 4),
-        Director: show.Director, Writer: show.Writer, Marker: [{ type: 'intro', startTimeOffset: 12000, endTimeOffset: 58000 }],
+        Director: show.Director, Writer: show.Writer, Marker: [{ type: 'intro', startTimeOffset: 12000, endTimeOffset: 58000 }, { type: 'credits', final: true, startTimeOffset: (42 + j) * 60000 - 40000, endTimeOffset: (42 + j) * 60000 }],
         thumb: `/e/${rk}e${j}`, grandparentThumb: show.thumb, grandparentArt: show.art,
       }));
       return season;
@@ -1635,9 +1635,13 @@ function paint() {
   const intro = marker('intro'), mk = pq('.p-mark');
   mk.hidden = !(intro && t);
   if (intro && t) { mk.style.left = intro.startTimeOffset / 10 / t + '%'; mk.style.width = (intro.endTimeOffset - intro.startTimeOffset) / 10 / t + '%'; }
-  pq('.p-skip').hidden = !(intro && p * 1000 >= intro.startTimeOffset && p * 1000 < intro.endTimeOffset - 1500);
   // episodes can carry several credits markers (mid-episode songs, stingers): the final one is where the episode ends
   const cr = P.it.Marker?.filter(m => m.type === 'credits') || [], credits = cr.find(m => m.final) || cr.at(-1);
+  // Skip intro / Skip credits: whichever marker we're inside. During the final credits the Up next card does the job instead.
+  const sk = P.it.Marker?.find(m => (m.type === 'intro' || m.type === 'credits') && p * 1000 >= m.startTimeOffset && p * 1000 < m.endTimeOffset - 1500);
+  P.skip = sk && !(sk === credits && P.next && !pq('.p-next').hidden) ? sk : null;
+  pq('.p-skip').hidden = !P.skip;
+  if (P.skip) pq('.p-skip').textContent = P.skip.type === 'intro' ? 'Skip intro' : 'Skip credits';
   if (P.next && !P.nextShown && t && p >= (credits ? credits.startTimeOffset / 1000 : t - 30)) showNext();
 }
 ['timeupdate', 'progress', 'durationchange', 'seeking'].forEach(ev => video.addEventListener(ev, paint));
@@ -1713,7 +1717,8 @@ const flash = paused => {
 const togglePlay = () => { video.paused ? video.play().catch(() => {}) : video.pause(); flash(!video.paused); };
 const toggleFs = () => document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen?.();
 const setVol = d => { video.muted = false; video.volume = Math.max(0, Math.min(1, video.volume + d)); };
-const skipIntro = () => { const m = marker('intro'); if (m && !pq('.p-skip').hidden) seek(m.endTimeOffset / 1000); };
+// credits that run to the end of the file: skipping them means moving on, like the video ending
+const skipIntro = () => { const m = P.skip; if (!m) return; m.endTimeOffset >= total() * 1000 - 2000 ? (P.next ? playNext() : player.close()) : seek(m.endTimeOffset / 1000); };
 // Minimize/expand: reopen the same <dialog> non-modal (mini) or modal (full). The video element never leaves the page, so playback carries on.
 function setMini(on) {
   if (!P.it || player.classList.contains('mini') === on) return;
