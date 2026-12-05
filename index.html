@@ -1,0 +1,1850 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marquee</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314171b'/%3E%3Cpath d='M7 4h7.5l10 12-10 12H7l10-12z' fill='%23ebaf1e'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#14171b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+<style>
+:root {
+  --bg: #14171b; --surface: #1c2026; --raised: #272d35; --line: rgba(238,233,225,.09);
+  --text: #eee9e1; --muted: #949ca6; --gold: #ebaf1e; --gold-ink: #1d1603;
+  --rail: 240px; --pad: 56px;
+  font-family: 'Schibsted Grotesk', system-ui, sans-serif;
+  color: var(--text); background: var(--bg); color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0 }
+body { min-height: 100dvh; font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased }
+/* film grain over everything, very faint */
+body::after {
+  content: ''; position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: .09; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+a { color: inherit; text-decoration: none }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; border-radius: 4px }
+.muted { color: var(--muted) }
+[hidden] { display: none !important }
+.ico { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+
+/* Ambient: the focused title's art, sharp top-right, dissolving into its own blurred glow */
+#ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden }
+.layer { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease }
+.layer.in { opacity: 1 }
+.wash { position: absolute; inset: -8%; width: 116%; height: 116%; object-fit: cover; filter: blur(64px) saturate(1.35) brightness(.5) }
+.sharp {
+  position: absolute; top: 0; right: 0; width: min(1240px, 74vw); height: min(78vh, 780px); object-fit: cover;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%), linear-gradient(180deg, #000 50%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 38%), linear-gradient(180deg, #000 50%, transparent);
+  mask-composite: intersect;
+  transition: opacity .6s ease;
+}
+#ambient::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg) 6%, transparent 55%) }
+[data-view=lib] .sharp, [data-view=search] .sharp { opacity: 0 }
+[data-view=lib] .wash, [data-view=search] .wash { filter: blur(80px) saturate(1.2) brightness(.32) }
+
+.app { position: relative; z-index: 1; display: grid; grid-template-columns: var(--rail) 1fr; min-height: 100dvh }
+[data-view=gate] .app { grid-template-columns: 1fr }
+[data-view=gate] .rail { display: none }
+main { min-width: 0; outline: none }
+
+/* Rail */
+.rail {
+  position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 22px;
+  padding: 26px 14px; background: rgba(20,23,27,.62); border-right: 1px solid var(--line);
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 12px; font-weight: 900; font-size: 1.3rem; letter-spacing: -.03em }
+.search { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; border-radius: 10px; background: rgba(238,233,225,.07); color: var(--muted); border: 1px solid transparent }
+.search:focus-within { border-color: rgba(235,175,30,.65); color: var(--text) }
+.search input { flex: 1; min-width: 0; background: none; border: 0; font: inherit; color: var(--text); outline: none }
+.search input::placeholder { color: var(--muted) }
+.search kbd { font: inherit; font-size: .75rem; line-height: 1.5; padding: 0 6px; border-radius: 4px; border: 1px solid var(--line) }
+.search:focus-within kbd { display: none }
+.rail nav { display: flex; flex-direction: column; gap: 2px }
+.rail nav a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 8px; color: var(--muted); font-weight: 600; position: relative }
+.rail nav a:hover { color: var(--text) }
+.rail nav a[aria-current] { color: var(--text); background: rgba(238,233,225,.07) }
+.rail nav a[aria-current] .ico { color: var(--gold) }
+.rail nav a[aria-current]::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--gold) }
+.rail .group { padding: 18px 12px 6px; font-size: .8rem; color: var(--muted) }
+.rail .foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; padding: 0 12px }
+.rail .srv { display: flex; align-items: center; gap: 8px; font-weight: 700; margin-bottom: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.rail .foot button { text-align: left; color: var(--muted); font-size: .9rem; padding: 3px 0 }
+.rail .foot button:hover { color: var(--text) }
+
+/* Hero + headline */
+.hero { min-height: min(66vh, 660px); display: flex; flex-direction: column; justify-content: flex-end; padding: 48px var(--pad) 34px; max-width: 900px }
+h1 { font-size: clamp(2.6rem, 6vw, 5.4rem); font-weight: 900; line-height: .92; letter-spacing: -.04em; text-wrap: balance; text-shadow: 0 2px 30px rgba(0,0,0,.35) }
+.sub { font-size: 1.3rem; font-weight: 600; margin-top: 10px; letter-spacing: -.01em }
+.tagline { font-size: 1.2rem; font-weight: 500; margin-top: 12px; color: #d8d2c8; letter-spacing: -.01em }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 14px; color: #c3bdb4; font-weight: 500; font-variant-numeric: tabular-nums }
+.badge { border: 1px solid currentColor; border-radius: 3px; padding: 0 6px; font-size: .76rem; font-weight: 600; line-height: 1.55 }
+.badge.solid { border-color: transparent; background: rgba(238,233,225,.14); color: var(--text) }
+.score { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font-weight: 600 }
+.score svg { width: 14px; height: 14px; fill: var(--gold) }
+.summary { max-width: 62ch; margin-top: 14px; color: #d2ccc3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
+.summary.full { display: block }
+.resume { display: flex; align-items: center; gap: 12px; margin-top: 20px; max-width: 380px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums }
+.resume .bar { flex: 1; height: 4px; border-radius: 2px; background: rgba(238,233,225,.18) }
+.resume .bar i { display: block; height: 100%; border-radius: inherit; background: var(--gold) }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px }
+.ends { color: var(--muted); font-size: .88rem; margin-left: 8px }
+.btn { height: 46px; padding: 0 24px; border-radius: 999px; font-weight: 700; display: inline-flex; align-items: center; gap: 10px; white-space: nowrap }
+.btn.primary { background: var(--gold); color: var(--gold-ink) }
+.btn.primary:hover { background: #f5be35 }
+.btn.ghost { background: rgba(238,233,225,.12) }
+.btn.ghost:hover { background: rgba(238,233,225,.2) }
+.btn.round { width: 46px; padding: 0; justify-content: center }
+.btn.round[aria-pressed=true] { color: var(--gold) }
+.btn:disabled { opacity: .6; cursor: progress }
+.hero.swap > * { animation: rise .35s cubic-bezier(.2,.7,.2,1) both }
+.hero.swap > :nth-child(2) { animation-delay: .03s }
+.hero.swap > :nth-child(3) { animation-delay: .06s }
+.hero.swap > :nth-child(4) { animation-delay: .09s }
+@keyframes rise { from { opacity: 0; transform: translateY(8px) } }
+
+/* Rows + cards */
+.row { margin: 6px 0 30px }
+h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; padding: 0 var(--pad); margin-bottom: 12px }
+.row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 0 var(--pad); margin-bottom: 12px }
+.row-head h2 { padding: 0; margin: 0 }
+.row-head a { color: var(--muted); font-size: .88rem; font-weight: 600 }
+.row-head a:hover { color: var(--text) }
+.row-end { display: flex; align-items: center; gap: 16px; margin-left: auto }
+.row-nav { display: flex; gap: 6px }
+.row-nav button { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(20,23,27,.78); border: 1px solid rgba(238,233,225,.16) }
+.row-nav button:hover:not(:disabled) { background: var(--gold); color: var(--gold-ink); border-color: transparent }
+.row-nav button:disabled { opacity: .35; cursor: default }
+.row-nav:has(:disabled + :disabled) { visibility: hidden } /* row fits on screen: nothing to slide */
+.scroller { display: flex; gap: 14px; overflow-x: auto; padding: 4px var(--pad) 10px; scroll-snap-type: x mandatory; scroll-padding: 0 var(--pad); scrollbar-width: none }
+.scroller::-webkit-scrollbar { display: none }
+.card { display: block; flex: none; width: 152px; scroll-snap-align: start; outline: none }
+.card.wide { width: 312px }
+.card .art { aspect-ratio: 2/3; border-radius: 6px; overflow: hidden; background: var(--surface); position: relative; transition: box-shadow .15s }
+.card.wide .art { aspect-ratio: 16/9; border-radius: 10px }
+.card img { width: 100%; height: 100%; object-fit: cover; display: block }
+.card:hover .art, .card:focus-visible .art { box-shadow: 0 0 0 2px var(--gold) }
+.card .t { margin-top: 9px; font-weight: 600; font-size: .93rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.card .s { color: var(--muted); font-size: .83rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.progress { position: absolute; left: 10px; right: 10px; bottom: 10px; height: 4px; background: rgba(255,255,255,.28); border-radius: 2px }
+.progress i { display: block; height: 100%; background: var(--gold); border-radius: inherit }
+/* Plex's unwatched corner, and an unwatched-episodes count for shows */
+.unseen { position: absolute; top: 0; right: 0; border-style: solid; border-width: 0 24px 24px 0; border-color: transparent var(--gold) transparent transparent }
+.count { position: absolute; top: 8px; right: 8px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; background: var(--gold); color: var(--gold-ink); font-weight: 800; font-size: .78rem; display: grid; place-items: center }
+
+/* People */
+.person { flex: none; width: 112px; text-align: center; scroll-snap-align: start }
+.person .face { width: 96px; height: 96px; border-radius: 50%; margin: 0 auto 10px; overflow: hidden; display: grid; place-items: center; font-weight: 800; font-size: 1.5rem; letter-spacing: -.02em; color: rgba(238,233,225,.75) }
+.person img { width: 100%; height: 100%; object-fit: cover }
+.person b { display: block; font-size: .88rem; font-weight: 600; line-height: 1.3 }
+.person small { display: block; color: var(--muted); font-size: .8rem; line-height: 1.3; margin-top: 2px }
+
+/* Pages */
+.page { padding: 48px var(--pad) }
+.page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 18px 28px }
+.page-head p { margin-top: 8px }
+.page h1 { font-size: clamp(2.2rem, 4.4vw, 3.6rem) }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.tools select {
+  appearance: none; height: 38px; padding: 0 38px 0 16px; border-radius: 999px; border: 0; font: inherit; font-weight: 600; color: var(--text); cursor: pointer;
+  background: rgba(238,233,225,.1) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23949ca6' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 15px center;
+}
+.toggle { height: 38px; padding: 0 16px; border-radius: 999px; background: rgba(238,233,225,.1); font-weight: 600 }
+.toggle[aria-pressed=true] { background: var(--gold); color: var(--gold-ink) }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 16px; margin-top: 32px }
+.grid .card { width: auto }
+.page .btn { margin-top: 24px; margin-right: 8px }
+.page .actions .btn { margin: 0 }
+.search-head { padding-bottom: 28px }
+
+.detail { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 48px; align-items: end; padding: 18vh var(--pad) 44px }
+.detail .poster { width: 100%; aspect-ratio: 2/3; object-fit: cover; border-radius: 8px; box-shadow: 0 30px 70px rgba(0,0,0,.55) }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px }
+.chips span { font-size: .82rem; padding: 3px 11px; border-radius: 999px; background: rgba(238,233,225,.09) }
+.credits { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 28px; margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); max-width: 640px }
+.credits dt { color: var(--muted); font-size: .8rem }
+.credits dd { margin: 2px 0 0; font-weight: 600 }
+.episodes { padding: 8px 0 40px }
+.episodes h2 { margin-bottom: 6px }
+.ep { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 22px; align-items: center; width: calc(100% - var(--pad) * 2 + 24px); margin: 0 calc(var(--pad) - 12px); padding: 12px; border-radius: 12px; text-align: left }
+.ep:hover { background: rgba(238,233,225,.05) }
+.ep .thumb { position: relative; border-radius: 6px; overflow: hidden; aspect-ratio: 16/9; background: var(--surface) }
+.ep img { width: 100%; height: 100%; object-fit: cover; display: block }
+.ep .n { color: var(--muted); font-size: .85rem }
+.ep .t { font-weight: 700; font-size: 1.05rem }
+.ep p { color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 70ch }
+
+/* Gate: sign in / pick server */
+.gate { min-height: 100dvh; display: grid; place-items: center; padding: 24px; position: relative; overflow: hidden }
+.gate::before { content: ''; position: absolute; width: 70vmax; height: 70vmax; right: -24vmax; top: -18vmax; background: radial-gradient(closest-side, rgba(235,175,30,.16), transparent); pointer-events: none }
+.gate-mark { position: absolute; right: -6vw; top: 50%; translate: 0 -50%; height: 92vh; width: auto; opacity: .06; pointer-events: none }
+.gate-box { width: min(440px, 100%); position: relative }
+.gate-box .brand { padding: 0; margin-bottom: 48px }
+.gate p.lead { color: var(--muted); margin: 16px 0 30px; max-width: 40ch; font-size: 1.05rem }
+.gate .status { margin-top: 18px; color: var(--muted); min-height: 1.5em }
+.gate .alt { display: inline-block; margin-top: 28px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px }
+.server { display: flex; justify-content: space-between; align-items: center; gap: 16px; width: 100%; padding: 16px 18px; border-radius: 12px; background: var(--surface); margin-bottom: 8px; text-align: left; border: 1px solid var(--line) }
+.server:hover { border-color: rgba(235,175,30,.6) }
+.server b { font-weight: 700; display: block }
+.server small { color: var(--muted); font-size: .85rem }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none }
+.dot.on { background: #4fc47a }
+
+/* Player */
+#player { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #000; color: var(--text) }
+#player::backdrop { background: #000 }
+#player[open] { display: block; overflow: hidden }
+#player:not(.ui) { cursor: none }
+#player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000 }
+.p-ui {
+  position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;
+  background: linear-gradient(rgba(0,0,0,.7), transparent 24%, transparent 58%, rgba(0,0,0,.85));
+  opacity: 0; transition: opacity .3s;
+}
+#player.ui .p-ui { opacity: 1 }
+#player.ui .p-ui > * { pointer-events: auto }
+.p-top { display: flex; align-items: center; gap: 14px; padding: 22px 28px }
+.p-close { margin-left: auto }
+/* Mini player: the same dialog, non-modal, parked in the corner while you browse */
+.p-mini { display: none }
+#player.mini {
+  position: fixed; inset: auto 24px 24px auto; z-index: 40; width: min(420px, calc(100vw - 32px)); height: auto; aspect-ratio: 16/9;
+  border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,.6), 0 0 0 1px var(--line); cursor: auto; animation: rise .25s both;
+}
+#player.mini :is(.p-ui, .p-skip, .p-next, .p-flash) { display: none }
+#player.mini .p-mini { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; transition: background .2s; cursor: pointer }
+.p-mini > .pbtn { opacity: 0; transition: opacity .2s }
+#player.mini:is(:hover, :focus-within, .paused) .p-mini { background: rgba(0,0,0,.45) }
+#player.mini:is(:hover, :focus-within, .paused) .p-mini > .pbtn { opacity: 1 }
+.p-mini [data-p=expand] { position: absolute; top: 6px; left: 6px }
+.p-mini [data-p=back] { position: absolute; top: 6px; right: 6px }
+.p-mini-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(238,233,225,.22) }
+.p-mini-bar i { display: block; height: 100%; background: var(--gold) }
+.pt { font-weight: 900; font-size: 1.6rem; letter-spacing: -.03em; line-height: 1.1 }
+.ps { color: #cfc9c0; font-weight: 500 }
+.p-bottom { padding: 0 28px 18px }
+.p-scrub { position: relative; height: 24px; display: flex; align-items: center; cursor: pointer; touch-action: none; outline: none }
+.p-track { position: relative; width: 100%; height: 4px; border-radius: 2px; background: rgba(238,233,225,.22); transition: height .15s }
+.p-scrub:hover .p-track, .p-scrub:focus-visible .p-track, .dragging .p-track { height: 6px }
+.p-scrub:focus-visible .p-track { box-shadow: 0 0 0 2px var(--gold) }
+.p-buf, .p-played { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit }
+.p-buf { background: rgba(238,233,225,.32) }
+.p-played { background: var(--gold) }
+.p-mark { position: absolute; top: 0; bottom: 0; background: rgba(255,255,255,.55); border-radius: 2px }
+.p-knob { position: absolute; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 5px rgba(235,175,30,.22); transform: scale(0); transition: transform .15s }
+.p-scrub:hover .p-knob, .dragging .p-knob, .p-scrub:focus-visible .p-knob { transform: scale(1) }
+.p-tip { position: absolute; bottom: 26px; translate: -50% 0; padding: 3px 9px; border-radius: 6px; background: rgba(20,23,27,.92); font-size: .84rem; font-weight: 700; font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; white-space: nowrap }
+.p-scrub:hover .p-tip, .dragging .p-tip { opacity: 1 }
+.p-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px }
+.p-left, .p-right { display: flex; align-items: center; gap: 4px; min-width: 0 }
+.pbtn { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none }
+.pbtn:hover { background: rgba(238,233,225,.12) }
+.pbtn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round }
+.pbtn svg.fill { fill: currentColor; stroke: none }
+.pbtn.big svg { width: 30px; height: 30px }
+.pbtn[aria-expanded=true] { color: var(--gold) }
+[data-p=toggle] .i-play, #player.paused [data-p=toggle] .i-pause,
+[data-p=mute] .i-muted, #player.muted [data-p=mute] .i-vol,
+[data-p=fs] .i-exit, #player.fs [data-p=fs] .i-enter { display: none }
+#player.paused [data-p=toggle] .i-play, #player.muted [data-p=mute] .i-muted, #player.fs [data-p=fs] .i-exit { display: block }
+.p-vol { display: flex; align-items: center }
+.p-vol input { width: 0; opacity: 0; accent-color: var(--gold); transition: width .2s, opacity .2s; cursor: pointer }
+.p-vol:hover input, .p-vol:focus-within input { width: 96px; opacity: 1; margin-right: 8px }
+.p-time { margin-left: 8px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap }
+.p-time span { color: var(--muted) }
+.p-ends { color: var(--muted); font-size: .9rem; margin-right: 10px; white-space: nowrap }
+.p-skip { position: absolute; right: 28px; bottom: 112px; height: 48px; padding: 0 24px; border-radius: 999px; background: rgba(238,233,225,.94); color: #14171b; font-weight: 800; box-shadow: 0 12px 30px rgba(0,0,0,.4); animation: rise .3s both }
+.p-next { position: absolute; right: 28px; bottom: 112px; width: 360px; padding: 14px; border-radius: 16px; background: rgba(20,23,27,.94); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,.55); display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 4px 14px; align-items: center; animation: rise .4s both }
+.p-next img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; grid-row: span 2; background: var(--surface) }
+.p-next small { color: var(--muted); align-self: end }
+.p-next b { align-self: start; line-height: 1.25 }
+.p-next .acts { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 10px }
+.p-next .btn { height: 40px; padding: 0 16px; flex: 1; justify-content: center }
+.p-next .btn.primary { background: linear-gradient(90deg, #f7c548 50%, var(--gold) 50%) 100% 0 / 200% 100%; animation: drain 10s linear forwards }
+@keyframes drain { to { background-position: 0 0 } }
+#player:has(.p-panel:not([hidden])) :is(.p-skip, .p-next) { visibility: hidden }
+.p-panel { position: absolute; right: 28px; bottom: 96px; display: flex; gap: 4px; padding: 10px; border-radius: 16px; background: rgba(20,23,27,.96); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0,0,0,.6); max-height: 62vh; max-width: calc(100vw - 56px); overflow: auto; animation: rise .2s both }
+.p-panel section { min-width: 190px; padding: 4px }
+.p-panel section + section { border-left: 1px solid var(--line); padding-left: 8px }
+.p-panel h3 { font-size: .8rem; font-weight: 600; color: var(--muted); padding: 6px 10px 8px }
+.opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; font-weight: 500; white-space: nowrap }
+.opt:hover { background: rgba(238,233,225,.08) }
+.opt .ico { visibility: hidden; color: var(--gold) }
+.opt[aria-pressed=true] { font-weight: 700 }
+.opt[aria-pressed=true] .ico { visibility: visible }
+.p-spin { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%; border: 3px solid rgba(238,233,225,.15); border-top-color: var(--gold); animation: spin .8s linear infinite; display: none; pointer-events: none }
+#player.loading .p-spin { display: block }
+@keyframes spin { to { transform: rotate(1turn) } }
+.p-flash { position: absolute; left: 50%; top: 50%; width: 88px; height: 88px; margin: -44px; border-radius: 50%; background: rgba(0,0,0,.5); display: grid; place-items: center; opacity: 0; pointer-events: none }
+.p-flash svg { width: 38px; height: 38px; fill: currentColor }
+.p-flash.go { animation: flash .55s ease-out }
+@keyframes flash { from { opacity: 1; transform: scale(.85) } to { opacity: 0; transform: scale(1.3) } }
+
+/* Continue watching: remove from the row */
+.cbox { flex: none; position: relative }
+.cw-x, .c-more { position: absolute; top: 8px; right: 8px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(20,23,27,.82); opacity: 0; transition: opacity .15s }
+.c-more { right: auto; left: 8px }
+.cbox:hover :is(.cw-x, .c-more), :is(.cw-x, .c-more):focus-visible, .c-more[aria-expanded=true] { opacity: 1 }
+:is(.cw-x, .c-more):hover { background: var(--gold); color: var(--gold-ink) }
+@media (hover: none) { .cw-x, .c-more { opacity: 1 } }
+/* Card menu */
+#menu { position: fixed; z-index: 35; width: 250px; padding: 6px; border-radius: 12px; background: #20252c; border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0,0,0,.55); animation: rise .15s both }
+#menu .mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; font-weight: 500 }
+#menu .mi:hover, #menu .mi:focus-visible { background: rgba(238,233,225,.09); outline: none }
+#menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px }
+#menu small { display: block; padding: 6px 12px 4px; color: var(--muted); font-size: .8rem }
+#menu form { display: flex; gap: 6px; padding: 4px }
+#menu input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: rgba(238,233,225,.07); color: var(--text); font: inherit }
+#menu form button { height: 36px; padding: 0 14px; border-radius: 8px; background: var(--gold); color: var(--gold-ink); font-weight: 700 }
+/* Title logos */
+h1 .logo { display: block; max-width: min(520px, 100%); max-height: 170px; object-fit: contain; object-position: left bottom; filter: drop-shadow(0 2px 24px rgba(0,0,0,.45)) }
+.detail h1 .logo { max-height: 150px }
+a.person:hover b { text-decoration: underline; text-underline-offset: 3px }
+.credits a:hover { text-decoration: underline; text-underline-offset: 3px }
+.person-head { display: flex; align-items: center; gap: 24px }
+.person-head .face { width: 120px; height: 120px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; font-size: 2.4rem; font-weight: 800; flex: none }
+.person-head .face img { width: 100%; height: 100%; object-fit: cover }
+.page .row { margin-left: calc(var(--pad) * -1); margin-right: calc(var(--pad) * -1); margin-top: 28px }
+/* Subtitle timing */
+.sync { display: flex; align-items: center; gap: 6px; padding: 8px 10px 2px }
+.sync span { min-width: 64px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums }
+.sync button { width: 32px; height: 32px; border-radius: 50%; background: rgba(238,233,225,.1); font-weight: 800; font-size: 1.1rem }
+.sync button:hover { background: rgba(238,233,225,.2) }
+/* Now playing */
+.np { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; margin-top: 30px }
+.np-card { border-radius: 14px; overflow: hidden; background: rgba(28,32,38,.85); border: 1px solid var(--line) }
+.np-art { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: var(--surface) }
+.np-body { padding: 14px 16px 18px }
+.np-t { font-weight: 700; font-size: 1.05rem }
+.np-who { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-weight: 600 }
+.np-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: .85rem }
+.np .resume { max-width: none; margin-top: 14px }
+.rail .who i, .np-who i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .75rem; font-weight: 700; overflow: hidden; flex: none }
+.np-who img { width: 100%; height: 100%; object-fit: cover }
+.tabs { display: flex; gap: 8px; margin-top: 22px }
+.toggle { display: inline-flex; align-items: center }
+a.toggle[aria-current] { background: var(--gold); color: var(--gold-ink) }
+.page .tools .btn { margin: 0 }
+.more { height: 1px }
+/* Player extras: preview frames, browser-drawn subtitles, playback mode */
+.p-tip { text-align: center }
+.p-tip img { display: block; width: 240px; aspect-ratio: 16/9; object-fit: cover; border-radius: 4px; margin: 2px 0 5px; background: #000 }
+video::cue { background: rgba(0,0,0,.6); color: #fff; font-family: 'Schibsted Grotesk', system-ui, sans-serif; font-weight: 600 }
+.p-mode { padding: 12px 10px 4px; color: var(--muted); font-size: .8rem; white-space: nowrap }
+/* Profiles */
+.gate-box.wide { width: min(720px, 100%) }
+.profiles { display: flex; flex-wrap: wrap; gap: 26px }
+.profile { width: 112px; text-align: center; font-weight: 600 }
+.profile .face { width: 104px; height: 104px; border-radius: 50%; margin: 0 auto 10px; display: grid; place-items: center; overflow: hidden; font-size: 2rem; font-weight: 800; transition: box-shadow .15s }
+.profile:hover .face, .profile:focus-visible .face { box-shadow: 0 0 0 3px var(--gold) }
+.profile[aria-current] .face { box-shadow: 0 0 0 3px var(--text) }
+.profile img, .rail .who img { width: 100%; height: 100%; object-fit: cover }
+.profile small { display: block; color: var(--muted); font-weight: 500; font-size: .8rem }
+.pin { display: flex; gap: 8px; margin-top: 30px }
+.pin input { width: 150px; height: 46px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--line); background: rgba(238,233,225,.07); font: inherit; font-size: 1.2rem; letter-spacing: .4em; color: var(--text) }
+.rail .who { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 10px }
+.rail .who:hover span { text-decoration: underline; text-underline-offset: 3px }
+
+#busy { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 20; background: linear-gradient(90deg, transparent, var(--gold), transparent); background-size: 40% 100%; background-repeat: no-repeat; opacity: 0; transition: opacity .2s }
+.busy #busy { opacity: 1; animation: sweep 1s linear infinite }
+@keyframes sweep { from { background-position: -40% 0 } to { background-position: 140% 0 } }
+#toast { position: fixed; left: 50%; bottom: 28px; translate: -50% 12px; z-index: 30; max-width: min(520px, 90vw); padding: 12px 18px; border-radius: 12px; background: var(--raised); box-shadow: 0 16px 40px rgba(0,0,0,.4); opacity: 0; transition: opacity .2s, translate .2s; pointer-events: none }
+#toast.show { opacity: 1; translate: -50% 0 }
+
+@media (max-width: 760px) {
+  :root { --pad: 20px }
+  .app { grid-template-columns: 1fr }
+  .rail { height: auto; flex-direction: row; align-items: center; gap: 14px; padding: 12px var(--pad); overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); z-index: 5; background: rgba(20,23,27,.92) }
+  .brand { padding: 0 }
+  .brand span, .search kbd, .rail .group, .rail .srv, .rail .who span { display: none }
+  .rail .who { margin: 0 }
+  .search { flex: none; width: 150px }
+  .rail nav { flex-direction: row }
+  .rail nav a { white-space: nowrap; padding: 8px 10px }
+  .rail nav a[aria-current]::before { display: none }
+  .rail .foot { flex-direction: row; gap: 14px; margin: 0 0 0 auto; padding: 0 }
+  .rail .foot button { white-space: nowrap }
+  .sharp { width: 100vw; height: 56vh }
+  .hero { min-height: 58vh }
+  .card { width: 124px } .card.wide { width: 260px }
+  .detail { grid-template-columns: 1fr; gap: 24px; padding-top: 26vh }
+  .detail .poster { width: 132px }
+  .ep { grid-template-columns: 132px minmax(0, 1fr); gap: 14px }
+  .p-top, .p-bottom { padding-left: 14px; padding-right: 14px }
+  .p-ends, .p-vol input, [data-p=back10], [data-p=fwd30] { display: none }
+  .p-skip, .p-next, .p-panel { right: 14px; bottom: 100px }
+  .p-next { width: calc(100vw - 28px) }
+  .p-panel { flex-direction: column }
+  .p-panel section + section { border-left: 0; padding-left: 4px; border-top: 1px solid var(--line) }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important }
+}
+</style>
+</head>
+<body data-view="gate">
+<div id="busy"></div>
+<div id="ambient"></div>
+<div class="app">
+  <aside class="rail" id="rail"></aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<dialog id="player" aria-label="Video player">
+  <video playsinline></video>
+  <div class="p-spin" aria-hidden="true"></div>
+  <div class="p-flash" aria-hidden="true"></div>
+  <div class="p-ui">
+    <header class="p-top">
+      <button class="pbtn" data-p="mini" aria-label="Minimize player (Esc)"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <div><div class="pt"></div><div class="ps"></div></div>
+      <button class="pbtn p-close" data-p="back" aria-label="Stop and close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <div class="p-bottom">
+      <div class="p-scrub" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0">
+        <div class="p-track"><i class="p-buf"></i><i class="p-mark" hidden></i><i class="p-played"></i><i class="p-knob"></i></div>
+        <span class="p-tip"></span>
+      </div>
+      <div class="p-bar">
+        <div class="p-left">
+          <button class="pbtn big" data-p="toggle" aria-label="Play or pause (Space)">
+            <svg class="fill i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+            <svg class="fill i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>
+          </button>
+          <button class="pbtn" data-p="back10" aria-label="Back 10 seconds (Left arrow)"><svg viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 3.5v5h5"/><text x="12.6" y="15.6" text-anchor="middle" font-size="7.6" font-weight="800" fill="currentColor" stroke="none" font-family="Schibsted Grotesk, sans-serif">10</text></svg></button>
+          <button class="pbtn" data-p="fwd30" aria-label="Forward 30 seconds (Right arrow skips 10)"><svg viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1l2.6 2.6"/><path d="M20.5 3.5v5h-5"/><text x="11.4" y="15.6" text-anchor="middle" font-size="7.6" font-weight="800" fill="currentColor" stroke="none" font-family="Schibsted Grotesk, sans-serif">30</text></svg></button>
+          <div class="p-vol">
+            <button class="pbtn" data-p="mute" aria-label="Mute (M)">
+              <svg class="i-vol" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+              <svg class="i-muted" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>
+            </button>
+            <input type="range" min="0" max="1" step="0.05" aria-label="Volume">
+          </div>
+          <div class="p-time"></div>
+        </div>
+        <div class="p-right">
+          <span class="p-ends"></span>
+          <button class="pbtn" data-p="panel" aria-label="Audio, subtitles, quality and speed" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12.5h3.5M13.5 12.5H17M7 15.5h6.5"/></svg></button>
+          <button class="pbtn" data-p="fs" aria-label="Full screen (F)">
+            <svg class="i-enter" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+            <svg class="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="p-panel" hidden></div>
+  </div>
+  <div class="p-mini">
+    <button class="pbtn" data-p="expand" aria-label="Expand player"><svg viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg></button>
+    <button class="pbtn big" data-p="toggle" aria-label="Play or pause">
+      <svg class="fill i-play" viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>
+      <svg class="fill i-pause" viewBox="0 0 24 24"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>
+    </button>
+    <button class="pbtn" data-p="back" aria-label="Stop and close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="p-mini-bar"><i></i></div>
+  </div>
+  <button class="p-skip" data-p="skip" hidden>Skip intro</button>
+  <aside class="p-next" hidden aria-live="polite"></aside>
+</dialog>
+<div id="toast" role="status"></div>
+<div id="menu" role="menu" hidden></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const hash32 = s => Math.imul([...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), 2654435761) >>> 0;
+const dur = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+const clock = ms => { const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const endsAt = it => new Date(Date.now() + it.duration - (it.viewOffset || 0)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+const DEMO = new URLSearchParams(location.search).has('demo');
+const PRODUCT = 'Marquee';
+const store = {
+  get: k => JSON.parse(localStorage.getItem('mq.' + k) ?? 'null'),
+  set: (k, v) => v == null ? localStorage.removeItem('mq.' + k) : localStorage.setItem('mq.' + k, JSON.stringify(v)),
+};
+if (!store.get('cid')) store.set('cid', crypto.randomUUID());
+
+const svg = (d, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  play: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>',
+  mark: '<svg viewBox="0 0 20 24" width="15" height="19" aria-hidden="true"><path d="M1 0h7.5l10 12-10 12H1l10-12z" fill="#ebaf1e"/></svg>',
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z"/></svg>',
+  home: svg('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  server: svg('<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>'),
+  movie: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>'),
+  show: svg('<rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8"/>'),
+  artist: svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),
+  photo: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
+  list: svg('<path d="M4 6h16M4 12h10M4 18h10"/><path d="M17 15v6l4.5-3z"/>'),
+  x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  more: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'),
+  live: svg('<circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
+};
+
+/* ---------- Plex API ---------- */
+const plexHeaders = token => ({
+  'Accept': 'application/json',
+  'X-Plex-Product': PRODUCT,
+  'X-Plex-Version': '0.2',
+  'X-Plex-Client-Identifier': store.get('cid'),
+  'X-Plex-Platform': 'Chrome',
+  'X-Plex-Device-Name': PRODUCT,
+  ...(token ? { 'X-Plex-Token': token } : {}),
+});
+
+async function tv(path, opts = {}) {
+  const r = await fetch('https://plex.tv/api/v2' + path, { ...opts, headers: plexHeaders(store.get('token')) });
+  if (r.status === 401) { store.set('token', null); location.hash = '#/login'; throw new Error('Your Plex sign-in expired. Sign in again.'); }
+  if (!r.ok) throw new Error(`plex.tv answered ${r.status}.`);
+  return r.json();
+}
+
+async function pmsFetch(path, method = 'GET') {
+  const s = store.get('server');
+  const r = await fetch(s.uri + path, { method, headers: plexHeaders(s.token) });
+  if (r.status === 401) { store.set('server', null); location.hash = '#/servers'; throw new Error(`${s.name} rejected the sign-in. Pick the server again.`); }
+  if (!r.ok) throw new Error(`${s.name} answered ${r.status}.`);
+  return r;
+}
+const pms = async path => DEMO ? demo.api(path) : (await (await pmsFetch(path)).json()).MediaContainer;
+const act = (path, method) => DEMO ? demo.act(path) : pmsFetch(path, method);
+
+// logos keep their transparency (PNG) and their own shape (no fill-the-box sizing)
+const logoImg = path => DEMO ? demo.logo(path) : `${store.get('server').uri}/photo/:/transcode?width=1000&height=400&format=png&url=${encodeURIComponent(path)}&X-Plex-Token=${store.get('server').token}`;
+function img(path, w, h) {
+  if (!path) return '';
+  if (DEMO) return demo.img(path, w, h);
+  const s = store.get('server');
+  return `${s.uri}/photo/:/transcode?width=${w}&height=${h}&minSize=1&upscale=1&url=${encodeURIComponent(path)}&X-Plex-Token=${s.token}`;
+}
+
+/* ---------- Sample library (?demo) so the UI can be seen without a server ---------- */
+const demo = (() => {
+  const M = [
+    ['The Salt Orchard', 'A widowed farmer plants an orchard in fields the sea took back, and the town waits for it to fail.', 'Drama', 'Nothing grows here. She plants anyway.'],
+    ['Northbound Static', 'Two night-shift radio hosts chase a caller who only gets through after 3 a.m.', 'Thriller', 'Some calls only come in after midnight.'],
+    ['Glass Harbour', 'A harbour town rebuilds its lighthouse with help from the last glassblower on the coast.', 'Drama', 'Light has to be made by hand.'],
+    ['A Quiet Engine', 'An old mechanic teaches a runaway to diagnose cars by sound alone.', 'Comedy', 'Listen first. Fix later.'],
+    ['Low Tide Club', 'Five retirees start a swimming club in a sea that is far too cold for it.', 'Comedy', 'Cold water. Warm company.'],
+    ['Paper Comets', 'A kid builds a backyard observatory out of cardboard and stubbornness.', 'Family', 'The sky starts in the backyard.'],
+    ['The Last Ferry to Ostra', 'The final crossing before the bridge opens, told by everyone on board.', 'Drama', 'One crossing left.'],
+    ['Ember County', 'A fire lookout keeps spotting smoke where the maps say nothing is burning.', 'Thriller', 'Smoke where nothing burns.'],
+    ['Halfway Lights', 'A long-haul trucker and a hitchhiker split the road, the snacks and the radio.', 'Road movie', 'Split the road. Share the radio.'],
+    ['Small Hours', 'One rainy night in a diner, and the regulars who never seem to go home.', 'Drama', 'Nobody here is going home.'],
+    ['Kites Over Lisbon', 'A bike courier falls for the city one delivery at a time.', 'Romance', 'Every street is a delivery.'],
+    ['Undertow', 'A lifeguard keeps pulling the same stranger out of the water.', 'Mystery', 'Same stranger. Same sea.'],
+  ];
+  const S = [
+    ['Ridgeline', 'Park rangers on a mountain where someone keeps moving the trail markers.'],
+    ['The Night Desk', 'A newsroom that only works the hours after midnight.'],
+    ['Copper & Vine', 'Two rival families share one vineyard and one stubborn well.'],
+  ];
+  const EP = ['Pilot', 'Cold open', 'The long way', 'Static', 'Crossing', 'Morning light'];
+  const P = [['Ada Brennan', 'Maren Holt'], ['Tomas Leal', 'Joaquim'], ['Mira Okafor', 'Dr. Ines Ward'], ['Jun Ishikawa', 'Kenji'],
+    ['Saoirse Daly', 'Nell'], ['Felix Amaro', 'The Captain'], ['Hana Petrov', 'Vera'], ['Oren Blake', 'Sully']];
+  const DIR = ['Lena Vos', 'Idris Calder', 'Noor Haddad', 'Pavel Ruiz'], STU = ['Northlight Pictures', 'Harbour & Co.', 'Kestrel Films'];
+  const cast = i => P.map((_, j) => (i + j) % P.length).slice(0, 7).map(k => ({ id: 'a' + k, tag: P[k][0], role: P[k][1] }));
+  const credits = i => ({ Director: [{ id: 'd' + i % 4, tag: DIR[i % 4] }], Writer: [{ id: 'd' + (i + 1) % 4, tag: DIR[(i + 1) % 4] }, { id: 'w0', tag: 'Rosa Lind' }], studio: STU[i % 3] });
+  const media = i => [{ videoResolution: ['4k', '1080', '1080', '720'][i % 4], audioChannels: [6, 2, 8, 6][i % 4], Part: [{ id: i, Stream: [
+    { id: 1, streamType: 2, displayTitle: 'English (EAC3 5.1)', selected: true }, { id: 2, streamType: 2, displayTitle: 'Italiano (AAC Stereo)' },
+    { id: 3, streamType: 3, displayTitle: 'English (SRT)' }, { id: 4, streamType: 3, displayTitle: 'Italiano (SRT)' }, { id: 5, streamType: 3, displayTitle: 'English (SDH)' },
+  ] }] }];
+  const now = Math.floor(Date.now() / 1000);
+  const items = {}, kids = {}, label = {};
+  const add = it => { items[it.ratingKey] = it; label[it.thumb] = it.title; return it; };
+
+  const movies = M.map(([title, summary, g, tagline], i) => add({
+    ratingKey: `m${i}`, type: 'movie', title, summary, tagline, year: 2012 + (i * 5) % 12, duration: (86 + i * 5) * 60000,
+    contentRating: ['PG-13', 'R', 'PG', '12'][i % 4], audienceRating: 6 + (i * 7 % 30) / 10, Genre: [{ tag: g }],
+    Role: cast(i), ...credits(i), Media: media(i), addedAt: now - i * 259200, thumb: `/t/m${i}`, art: `/a/m${i}`,
+    ...(i % 3 === 0 && { viewCount: 1 }), ...(i % 4 === 1 && { viewOffset: (18 + i * 3) * 60000 }),
+    ...(i % 2 === 0 && { Image: [{ type: 'clearLogo', url: `/logo/m${i}` }] }),
+  }));
+  const shows = S.map(([title, summary], i) => {
+    const sk = `s${i}`;
+    const show = add({ ratingKey: sk, type: 'show', title, summary, year: 2019 + i, childCount: 2, leafCount: 12, viewedLeafCount: 0,
+      contentRating: 'TV-14', audienceRating: 7.4 + i * .4, Genre: [{ tag: 'Drama' }, { tag: 'Mystery' }], Role: cast(i + 3), ...credits(i + 1),
+      addedAt: now - i * 400000, thumb: `/t/${sk}`, art: `/a/${sk}` });
+    kids[sk] = [1, 2].map(n => {
+      const rk = `${sk}n${n}`;
+      const season = add({ ratingKey: rk, type: 'season', title: `Season ${n}`, parentTitle: title, index: n, leafCount: 6, viewedLeafCount: 0,
+        summary, Role: show.Role, thumb: `/t/${rk}`, art: show.art, year: show.year + n - 1 });
+      label[season.thumb] = title;
+      kids[rk] = EP.map((e, j) => add({
+        ratingKey: `${rk}e${j + 1}`, type: 'episode', title: e, summary, grandparentTitle: title, grandparentRatingKey: sk, parentRatingKey: rk,
+        parentIndex: n, index: j + 1, duration: (42 + j) * 60000, contentRating: 'TV-14', Media: media(i + j), Role: show.Role.slice(0, 4),
+        Director: show.Director, Writer: show.Writer, Marker: [{ type: 'intro', startTimeOffset: 12000, endTimeOffset: 58000 }],
+        thumb: `/e/${rk}e${j}`, grandparentThumb: show.thumb, grandparentArt: show.art,
+      }));
+      return season;
+    });
+    return show;
+  });
+  const mark = (it, seen) => {
+    if (it.leafCount) it.viewedLeafCount = seen ? it.leafCount : 0;
+    else { it.viewCount = seen ? 1 : 0; delete it.viewOffset; }
+    (kids[it.ratingKey] || []).forEach(k => mark(k, seen));
+  };
+  const recount = () => Object.values(items).filter(x => x.leafCount).forEach(x => {
+    const leaves = (kids[x.ratingKey] || []).flatMap(k => kids[k.ratingKey] || [k]);
+    x.viewedLeafCount = leaves.filter(l => l.viewCount).length;
+  });
+  mark(items.s0n1e1, true); mark(items.s0n1e2, true); mark(items.s2, true); recount();
+  items.s0n1e3.viewOffset = 31 * 60000;
+  items.s1n2e1.viewOffset = 12 * 60000;
+  const COLL = [
+    ['c0', 'Coastal stories', 'Harbours, ferries and cold water.', ['m2', 'm6', 'm4', 'm11']],
+    ['c1', 'After midnight', 'Night shifts, diners and radio static.', ['m1', 'm9', 'm7']],
+  ].map(([rk, title, summary, keys]) => { const c = add({ ratingKey: rk, type: 'collection', subtype: 'movie', title, summary, childCount: keys.length, thumb: `/t/${rk}`, art: items[keys[0]].art }); kids[rk] = keys.map(k => items[k]); return c; });
+  const PL = [['p0', 'Weekend marathon', ['m1', 's0n1e3', 's0n1e4', 'm7', 'm10']], ['p1', 'Short and sweet', ['m3', 'm5']]].map(([rk, title, keys]) => {
+    kids[rk] = keys.map(k => items[k]);
+    label[`/t/${rk}`] = title;
+    return (items[rk] = { ratingKey: rk, type: 'playlist', playlistType: 'video', title, leafCount: keys.length, duration: kids[rk].reduce((a, x) => a + x.duration, 0), composite: `/t/${rk}` });
+  });
+  movies.forEach(m => { if (m.Image) label[m.Image[0].url] = m.title; });
+  // a trailer and a featurette per movie, so the extras row and clip playback can be seen
+  const extras = Object.fromEntries(movies.map((m, i) => [m.ratingKey, [['Trailer', 'trailer', 150000], ['Making the film', 'behindTheScenes', 540000]].map(([title, subtype, duration], j) =>
+    add({ ratingKey: `${m.ratingKey}x${j}`, type: 'clip', subtype, title, duration, thumb: `/x/${m.ratingKey}${j}`, art: `/x/${m.ratingKey}${j}`, Media: media(i) }))]));
+  const slug = s => s.toLowerCase().replace(/\W+/g, '-');
+  const users = [{ uuid: 'u0', title: 'Vince', admin: true }, { uuid: 'u1', title: 'Giulia', protected: true }, { uuid: 'u2', title: 'Kids', restricted: true }];
+  const wrap = (t, n) => t.split(' ').reduce((ls, w) => ((ls.at(-1) + ' ' + w).trim().length > n ? ls.push(w) : ls[ls.length - 1] = (ls.at(-1) + ' ' + w).trim(), ls), ['']);
+  const cmp = (key, desc) => (a, b) => ((a[key] ?? '') > (b[key] ?? '') ? 1 : (a[key] ?? '') < (b[key] ?? '') ? -1 : 0) * (desc ? -1 : 1);
+
+  return {
+    async api(p) {
+      await sleep(140);
+      const [path, qs] = p.split('?'), q = new URLSearchParams(qs);
+      if (path === '/library/sections') return { Directory: [{ key: '1', title: 'Movies', type: 'movie' }, { key: '2', title: 'TV Shows', type: 'show' }] };
+      if (path === '/hubs') {
+        const cont = Object.values(items).filter(x => x.viewOffset).sort((a, b) => b.viewOffset - a.viewOffset);
+        return { Hub: [
+          { title: 'Continue watching', hubIdentifier: 'home.continue', Metadata: cont },
+          { title: 'Recently added movies', hubIdentifier: 'home.movies.recent', key: '/hubs/home/recentlyAdded?type=1', Metadata: [...movies].sort(cmp('addedAt', true)) },
+          { title: 'Recently added TV', hubIdentifier: 'home.television.recent', key: '/hubs/home/recentlyAdded?type=2', Metadata: shows },
+          { title: 'Top rated', hubIdentifier: 'movie.toprated', Metadata: [...movies].sort(cmp('audienceRating', true)).slice(0, 8) },
+        ].filter(h => h.Metadata.length) };
+      }
+      if (path === '/hubs/search') {
+        const term = (q.get('query') || '').toLowerCase(), hit = x => x.title.toLowerCase().includes(term) || x.grandparentTitle?.toLowerCase().includes(term) || x.Role?.some(r => r.tag.toLowerCase().includes(term));
+        const all = Object.values(items);
+        return { Hub: [['Movies', 'movie'], ['Shows', 'show'], ['Episodes', 'episode']].map(([title, type]) => ({ title, type, Metadata: all.filter(x => x.type === type && hit(x)).slice(0, 12) })) };
+      }
+      if (path === '/playlists') return { Metadata: PL };
+      let m = path.match(/^\/playlists\/(\w+)(\/items)?$/);
+      if (m && items[m[1]]) return { Metadata: m[2] ? kids[m[1]] : [items[m[1]]] };
+      m = path.match(/^\/library\/collections\/(\w+)\/children$/);
+      if (m) return { Metadata: kids[m[1]] || [] };
+      m = path.match(/^\/library\/sections\/(\d)\/(genre|decade|collections)$/);
+      if (m) {
+        const list = m[1] === '1' ? movies : shows;
+        if (m[2] === 'collections') return { Metadata: m[1] === '1' ? COLL : [] };
+        const vals = m[2] === 'genre' ? list.flatMap(x => x.Genre.map(g => [slug(g.tag), g.tag])) : list.map(x => [String(Math.floor(x.year / 10) * 10), `${Math.floor(x.year / 10) * 10}s`]);
+        return { Directory: [...new Map(vals)].sort().map(([key, title]) => ({ key, title })) };
+      }
+      m = path.match(/^\/library\/sections\/(\d)\/all$/);
+      if (m) {
+        let list = m[1] === '1' ? [...movies] : [...shows];
+        if (q.get('unwatched')) list = list.filter(x => x.leafCount ? x.viewedLeafCount < x.leafCount : !x.viewCount);
+        if (q.get('genre')) list = list.filter(x => x.Genre.some(g => slug(g.tag) === q.get('genre')));
+        if (q.get('decade')) list = list.filter(x => Math.floor(x.year / 10) * 10 === +q.get('decade'));
+        if (q.get('resolution')) list = list.filter(x => x.Media?.[0]?.videoResolution === q.get('resolution'));
+        for (const [k, f] of [['actor', 'Role'], ['director', 'Director'], ['writer', 'Writer']]) if (q.get(k)) list = list.filter(x => x[f]?.some(p => p.id === q.get(k)));
+        const [f, dir] = (q.get('sort') || 'titleSort').split(':');
+        list.sort(cmp(f === 'titleSort' ? 'title' : f, dir === 'desc'));
+        const start = +(q.get('X-Plex-Container-Start') || 0), size = +(q.get('X-Plex-Container-Size') || list.length);
+        return { librarySectionTitle: m[1] === '1' ? 'Movies' : 'TV Shows', totalSize: list.length, size: Math.min(size, list.length - start), Metadata: list.slice(start, start + size) };
+      }
+      m = path.match(/^\/library\/metadata\/(\w+)(?:\/(children|similar|allLeaves|extras))?$/);
+      if (m && items[m[1]]) {
+        if (m[2] === 'extras') return { Metadata: extras[m[1]] || [] };
+        if (m[2] === 'children') return { Metadata: kids[m[1]] || [] };
+        if (m[2] === 'allLeaves') return { Metadata: (kids[m[1]] || []).flatMap(s => kids[s.ratingKey] || []) };
+        if (m[2] === 'similar') { const pool = items[m[1]].type === 'show' ? shows : movies; return { Metadata: pool.filter(x => x.ratingKey !== m[1]).slice(0, 10) }; }
+        return { Metadata: [items[m[1]]] };
+      }
+      throw new Error('That title is not in the sample library.');
+    },
+    async act(p) {
+      const [path, qs] = p.split('?'), q = new URLSearchParams(qs), it = items[q.get('key') || q.get('ratingKey')];
+      if (it && /scrobble$/.test(path)) { mark(it, path === '/:/scrobble'); recount(); }
+      if (it && path === '/actions/removeFromContinueWatching') delete it.viewOffset;
+      const target = items[q.get('uri')?.split('/').pop()]; // a show or season adds all of its episodes
+      const adds = !target ? [] : target.leafCount ? (kids[target.ratingKey] || []).flatMap(s => kids[s.ratingKey] || [s]) : [target];
+      let m = path.match(/^\/playlists\/(\w+)\/items$/);
+      if (m && kids[m[1]]) kids[m[1]].push(...adds);
+      if (path === '/playlists') {
+        const rk = 'p' + Object.keys(items).filter(k => /^p\d+$/.test(k)).length;
+        kids[rk] = adds; label[`/t/${rk}`] = q.get('title');
+        PL.push(items[rk] = { ratingKey: rk, type: 'playlist', playlistType: 'video', title: q.get('title'), composite: `/t/${rk}` });
+      }
+      for (const p of PL) Object.assign(p, { leafCount: kids[p.ratingKey].length, duration: kids[p.ratingKey].reduce((a, x) => a + x.duration, 0) });
+    },
+    sessions: () => [[items.m1, 'Giulia', 'Living room TV', 'playing', { videoDecision: 'transcode' }, 8200], [items.s0n1e4, 'Vince', 'Chrome', 'paused', null, 4100]]
+      .map(([it, user, player, state, ts, bw]) => ({ ...it, viewOffset: (it.viewOffset || 600000) + (state === 'playing' ? (Date.now() / 1000 % 3000 | 0) * 1000 : 0),
+        User: { title: user }, Player: { title: player, state, local: user === 'Vince' }, TranscodeSession: ts, Session: { bandwidth: bw } })),
+    logo: p => { const t = label[p] || ''; const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 ${t.length > 14 ? 300 : 200}"><text x="0" y="150" font-family="Georgia,serif" font-style="italic" font-weight="700" font-size="${t.length > 14 ? 110 : 150}" letter-spacing="-4" fill="#f4ead2" textLength="${Math.min(990, t.length * 62)}">${esc(t)}</text></svg>`;
+      return 'data:image/svg+xml,' + encodeURIComponent(s); },
+    // a few timed lines so browser-drawn subtitles can be seen on the sample clip
+    subs: id => { const ts = ms => new Date(ms).toISOString().slice(11, 23);
+      return 'WEBVTT\n\n' + Array.from({ length: 130 }, (_, i) => `${ts(i * 5000 + 1000)} --> ${ts(i * 5000 + 4000)}\n${id === '4' ? 'Riga di sottotitolo' : 'Subtitle line'} ${i + 1}, drawn by the browser`).join('\n\n'); },
+    users: () => users,
+    switchUser: uuid => { const u = users.find(x => x.uuid === uuid); return { ...u, authToken: 'demo' }; },
+    img(p, w, h) {
+      const n = hash32(p.replace(/^\/\w/, '')), h1 = n % 360, h2 = (h1 + 55) % 360;
+      const lines = h > w && label[p] ? wrap(label[p], 11) : [];
+      const fs = w * .12, y0 = h * .9 - (lines.length - 1) * fs * .95;
+      const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="g" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="hsl(${h1} 55% 44%)"/><stop offset="1" stop-color="hsl(${h2} 45% 11%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * .68}" cy="${h * .34}" r="${Math.min(w, h) * .3}" fill="hsl(${(h1 + 170) % 360} 75% 72% / .32)"/><circle cx="${w * .2}" cy="${h * .15}" r="${Math.min(w, h) * .1}" fill="hsl(${h1} 80% 85% / .18)"/>${lines.map((l, i) => `<text x="${w * .08}" y="${y0 + i * fs * .95}" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-size="${fs}" letter-spacing="-1" fill="#fff">${esc(l)}</text>`).join('')}</svg>`;
+      return 'data:image/svg+xml,' + encodeURIComponent(s);
+    },
+  };
+})();
+
+/* ---------- View helpers ---------- */
+const cache = new Map();
+const artOf = it => it?.art || it?.grandparentArt || it?.parentArt;
+const playable = it => it.type === 'movie' || it.type === 'episode';
+const isWatched = it => it.leafCount ? it.viewedLeafCount >= it.leafCount : !!it.viewCount && !it.viewOffset;
+const names = it => it.type === 'episode' ? [it.grandparentTitle, `S${it.parentIndex} E${it.index}  ${it.title}`]
+  : it.type === 'season' ? [it.parentTitle, it.title]
+  : it.type === 'collection' ? [it.title, `${it.childCount} ${it.childCount == 1 ? 'title' : 'titles'}`]
+  : it.type === 'playlist' ? [it.title, `${it.leafCount} ${it.leafCount == 1 ? 'item' : 'items'}`]
+  : it.type === 'clip' ? [it.title, [EXTRA[it.subtype] || 'Extra', it.duration && dur(it.duration)].filter(Boolean).join(', ')] : [it.title, it.year ?? ''];
+const EXTRA = { trailer: 'Trailer', behindTheScenes: 'Behind the scenes', deletedScene: 'Deleted scene', interview: 'Interview', featurette: 'Featurette', scene: 'Scene', short: 'Short' };
+const logoOf = it => it?.Image?.find(i => i.type === 'clearLogo')?.url;
+// where a show or season picks up: the episode in progress, else the first unwatched one after the last watched
+// (then any unwatched one), else the first. Specials stay out unless there's nothing else.
+function upNext(eps) {
+  if (!eps?.length) return null;
+  const run = eps.filter(e => e.parentIndex > 0), l = run.length ? run : eps, last = l.findLastIndex(e => e.viewCount);
+  const up = l.find(e => e.viewOffset) || l.slice(last + 1).find(e => !e.viewCount) || l.find(e => !e.viewCount) || l[0];
+  cache.set(up.ratingKey, up);
+  return up;
+}
+const resLabel = v => !v ? '' : v === '4k' ? '4K' : /^\d+$/.test(v) ? `${v}p` : v.toUpperCase();
+const chLabel = c => ({ 1: 'Mono', 2: 'Stereo', 6: '5.1', 8: '7.1' })[c] || (c ? `${c} ch` : '');
+
+function card(it, wide, drop) {
+  cache.set(it.ratingKey, it);
+  let [t, s] = names(it);
+  if (wide && it.viewOffset && it.duration) s = `${it.type === 'episode' ? `S${it.parentIndex} E${it.index}, ` : ''}${dur(it.duration - it.viewOffset)} left`;
+  const src = wide ? img(it.type === 'episode' ? it.thumb : artOf(it) || it.thumb, 624, 351)
+                   : img(it.type === 'episode' ? it.grandparentThumb : it.thumb || it.composite, 304, 456);
+  const pct = it.viewOffset && it.duration ? Math.min(100, it.viewOffset / it.duration * 100) : 0;
+  const left = it.leafCount ? it.leafCount - (it.viewedLeafCount || 0) : 0;
+  const flag = playable(it) && !it.viewCount && !it.viewOffset ? '<span class="unseen" title="Unwatched"></span>'
+    : left > 0 ? `<span class="count" title="${left} unwatched episodes">${left}</span>` : '';
+  const clip = it.type === 'clip'; // trailers and extras play straight away
+  const a = `<a class="card${wide ? ' wide' : ''}" href="${clip ? '#' : `#/${it.type === 'playlist' ? 'playlist' : 'item'}/${it.ratingKey}`}" data-key="${it.ratingKey}"${clip ? ` data-play="${it.ratingKey}" data-start` : ''}>
+    <div class="art"><img src="${src}" alt="" loading="lazy">${flag}${pct ? `<div class="progress"><i style="width:${pct}%"></i></div>` : ''}</div>
+    <div class="t">${esc(t)}</div><div class="s">${esc(s)}</div></a>`;
+  const menu = MENU_TYPES.includes(it.type) ? `<button class="c-more" data-action="menu" data-key="${it.ratingKey}" aria-haspopup="menu" aria-label="More for ${esc(t)}">${ICON.more}</button>` : '';
+  const x = drop ? `<button class="cw-x" data-action="drop-cw" data-key="${it.ratingKey}" title="Remove from Continue watching" aria-label="Remove ${esc(t)} from Continue watching">${ICON.x}</button>` : '';
+  return `<div class="cbox" data-key="${it.ratingKey}"${drop ? ' data-drop' : ''}>${a}${menu}${x}</div>`;
+}
+const MENU_TYPES = ['movie', 'episode', 'show', 'season'];
+
+const epRow = (e, n, t, queued) => {
+  const pct = e.viewOffset && e.duration ? e.viewOffset / e.duration * 100 : 0;
+  return `<button class="ep" data-play="${e.ratingKey}"${queued ? ' data-queue' : ''}>
+    <div class="thumb"><img src="${img(e.type === 'episode' ? e.thumb : artOf(e) || e.thumb, 440, 248)}" alt="" loading="lazy">${!e.viewCount && !e.viewOffset ? '<span class="unseen"></span>' : ''}${pct ? `<div class="progress"><i style="width:${pct}%"></i></div>` : ''}</div>
+    <div><div class="n">${esc(n)}</div><div class="t">${esc(t)}</div><p>${esc(e.summary)}</p></div></button>`;
+};
+
+function headline(it, full) {
+  const [t] = names(it);
+  const sub = it.type === 'episode' || it.type === 'season' ? it.title : '';
+  const md = it.Media?.[0] || {};
+  const meta = [
+    it.type === 'episode' && `S${it.parentIndex} E${it.index}`,
+    it.type !== 'episode' && it.year,
+    it.duration && dur(it.duration),
+    it.childCount && `${it.childCount} seasons`,
+    it.leafCount && `${it.leafCount} episodes`,
+  ].filter(Boolean).map(x => `<span>${esc(x)}</span>`);
+  if (it.audienceRating) meta.push(`<span class="score" title="Audience rating">${ICON.star}${(+it.audienceRating).toFixed(1)}</span>`);
+  if (it.contentRating) meta.push(`<span class="badge">${esc(it.contentRating)}</span>`);
+  if (full) [resLabel(md.videoResolution), chLabel(md.audioChannels)].filter(Boolean).forEach(x => meta.push(`<span class="badge solid">${esc(x)}</span>`));
+  const logo = logoOf(it); // the title's own lettering, when the server has it
+  return `<h1>${logo ? `<img class="logo" src="${logoImg(logo)}" alt="${esc(t)}" onerror="this.replaceWith(this.alt)">` : esc(t)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}${full && it.tagline ? `<p class="tagline">${esc(it.tagline)}</p>` : ''}<div class="meta">${meta.join('')}</div>`;
+}
+
+const resume = it => it.viewOffset && it.duration
+  ? `<div class="resume"><div class="bar"><i style="width:${Math.min(100, it.viewOffset / it.duration * 100)}%"></i></div><span>${dur(it.duration - it.viewOffset)} left</span></div>` : '';
+
+function actions(it, hero, up) {
+  const btns = [];
+  if (playable(it)) btns.push(`<button class="btn primary" data-play="${it.ratingKey}">${ICON.play}${it.viewOffset ? `Resume from ${clock(it.viewOffset)}` : 'Play'}</button>`);
+  if (up) btns.push(`<button class="btn primary" data-play="${up.ratingKey}">${ICON.play}${up.viewOffset ? 'Resume' : 'Play'} S${up.parentIndex} E${up.index}</button>`);
+  if (hero) btns.push(`<a class="btn ${playable(it) ? 'ghost' : 'primary'}" href="#/item/${it.ratingKey}">Details</a>`);
+  else {
+    if (playable(it) && it.viewOffset) btns.push(`<button class="btn ghost" data-play="${it.ratingKey}" data-start>Play from start</button>`);
+    const seen = isWatched(it);
+    btns.push(`<button class="btn ghost round" data-action="watched" data-key="${it.ratingKey}" aria-pressed="${seen}" title="${seen ? 'Mark as unwatched' : 'Mark as watched'}" aria-label="${seen ? 'Mark as unwatched' : 'Mark as watched'}">${ICON.check}</button>`);
+  }
+  if (playable(it) && it.duration) btns.push(`<span class="ends">Ends at ${endsAt(it)}</span>`);
+  return `<div class="actions">${btns.join('')}</div>`;
+}
+
+const heroHtml = it => headline(it) + `<p class="summary">${esc(it.summary)}</p>` + resume(it) + actions(it, true);
+const rowEnd = more => `<div class="row-end">${more ? `<a href="${more}">See all</a>` : ''}<span class="row-nav">
+  <button data-action="slide" data-dir="-1" aria-label="Scroll left" disabled>${svg('<path d="M15 6l-6 6 6 6"/>')}</button>
+  <button data-action="slide" data-dir="1" aria-label="Scroll right">${svg('<path d="M9 6l6 6-6 6"/>')}</button></span></div>`;
+const row = (title, list, wide, more, drop) => `<section class="row"><div class="row-head"><h2>${esc(title)}</h2>${rowEnd(more)}</div>
+  <div class="scroller">${list.map(m => card(m, wide, drop)).join('')}</div></section>`;
+// arrows go dim at either end of a row
+const slideState = sc => {
+  const [prev, next] = sc.closest('.row')?.querySelectorAll('.row-nav button') || [];
+  if (!prev) return;
+  prev.disabled = sc.scrollLeft <= 2;
+  next.disabled = sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2;
+};
+document.addEventListener('scroll', e => e.target.classList?.contains('scroller') && slideState(e.target), true);
+window.addEventListener('resize', () => document.querySelectorAll('.scroller').forEach(slideState));
+const initials = n => n.split(/\s+/).map(w => w[0]).slice(0, 2).join('');
+const personFace = r => r.thumb ? `<img src="${img(r.thumb, 192, 192)}" alt="" loading="lazy">` : esc(initials(r.tag));
+const personHref = (r, kind = 'actor') => r.id ? `#/person/${r.id}?kind=${kind}&name=${encodeURIComponent(r.tag)}` : '';
+const known = new Map(); // people seen on detail pages, so their page can show the photo
+const people = list => `<section class="row"><div class="row-head"><h2>Cast</h2>${rowEnd()}</div><div class="scroller">${list.slice(0, 20).map(r => {
+  if (r.id) known.set(String(r.id), r);
+  return `<a class="person" ${r.id ? `href="${personHref(r)}"` : ''}><div class="face" style="background:hsl(${hash32(r.tag) % 360} 28% 26%)">${personFace(r)}</div>
+  <b>${esc(r.tag)}</b>${r.role ? `<small>${esc(r.role)}</small>` : ''}</a>`; }).join('')}</div></section>`;
+
+/* ---------- Views ---------- */
+function loginView() {
+  return { view: 'gate', html: `<section class="gate">
+    <svg class="gate-mark" viewBox="0 0 20 24" aria-hidden="true"><path d="M1 0h7.5l10 12-10 12H1l10-12z" fill="#ebaf1e"/></svg>
+    <div class="gate-box">
+      <div class="brand">${ICON.mark}<span>Marquee</span></div>
+      <h1>Sign in with Plex</h1>
+      <p class="lead">Marquee is a separate client for your Plex Media Server. Approve it in the Plex window that opens, then pick a server.</p>
+      <button class="btn primary" data-action="signin">Sign in with Plex</button>
+      <p class="status" id="gate-status" role="status"></p>
+      <a class="alt" href="?demo#/">Look around with a sample library</a>
+    </div></section>` };
+}
+
+let servers = [];
+async function serversView() {
+  const res = await tv('/resources?includeHttps=1&includeRelay=1');
+  servers = res.filter(r => r.provides?.split(',').includes('server'));
+  const list = servers.length ? servers.map((s, i) => `<button class="server" data-server="${i}">
+      <span><b>${esc(s.name)}</b><small>${s.owned ? 'Your server' : `Shared by ${esc(s.sourceTitle || 'a friend')}`}${s.presence ? '' : ', offline'}</small></span>
+      <span class="dot${s.presence ? ' on' : ''}" aria-hidden="true"></span></button>`).join('')
+    : `<p class="lead">This Plex account has no servers. Install Plex Media Server on a computer or NAS, then come back.</p>`;
+  return { view: 'gate', html: `<section class="gate"><div class="gate-box">
+    <div class="brand">${ICON.mark}<span>Marquee</span></div>
+    <h1>Pick a server</h1><p class="lead">Servers on your Plex account.</p>${list}
+    <p class="status" id="gate-status" role="status"></p>
+    <button class="alt" data-action="signout">Sign out</button></div></section>` };
+}
+
+async function homeView() {
+  const hubs = ((await pms('/hubs?count=20')).Hub || []).filter(h => h.Metadata?.length);
+  if (!hubs.length) return { view: 'home', html: `<div class="page"><h1>Nothing here yet</h1><p class="muted" style="margin-top:12px">Add media to a library on your server and it shows up here.</p></div>` };
+  const first = hubs[0].Metadata[0];
+  cache.set(first.ratingKey, first);
+  sections ??= (await pms('/library/sections')).Directory || [];
+  // home "Recently added" hubs don't carry a library id; their key says the media type (type=1 movies, type=2 shows)
+  const seeAll = h => {
+    if (!/recentlyadded/i.test(h.key || h.hubIdentifier || '')) return '';
+    if (h.librarySectionID) return `#/lib/${h.librarySectionID}?sort=addedAt:desc`;
+    const type = { 1: 'movie', 2: 'show' }[(h.key || '').match(/type=(\d+)/)?.[1]];
+    const libs = sections.filter(x => x.type === type);
+    return libs.length === 1 ? `#/lib/${libs[0].key}?sort=addedAt:desc` : '';
+  };
+  return {
+    view: 'home', art: artOf(first),
+    html: `<div id="home"><section class="hero" id="hero" data-key="${first.ratingKey}">${heroHtml(first)}</section>
+      ${hubs.map(h => { const cw = /continue|ondeck|inprogress/i.test(h.hubIdentifier); return row(h.title, h.Metadata, cw, seeAll(h), cw); }).join('')}</div>`,
+  };
+}
+
+const SORTS = [['titleSort', 'Title'], ['addedAt:desc', 'Recently added'], ['year:desc', 'Newest'], ['audienceRating:desc', 'Highest rated']];
+const PAGE = +new URLSearchParams(location.search).get('page') || 120; // ?page=4 makes paging easy to see in the sample library
+const FILTERS = ['genre', 'decade', 'resolution'];
+let io;
+async function libView(key, qs) {
+  const p = new URLSearchParams(qs || ''), sort = p.get('sort') || 'titleSort', unwatched = p.has('unwatched'), colls = p.get('view') === 'collections';
+  sections ??= (await pms('/library/sections')).Directory || [];
+  const sec = sections.find(x => x.key === key) || {};
+  const q = new URLSearchParams({ sort });
+  if (unwatched) q.set('unwatched', 1);
+  FILTERS.forEach(k => p.get(k) && q.set(k, p.get(k)));
+  const path = `/library/sections/${key}/all?${q}`;
+  const [mc, genres, decades, cmc] = await Promise.all([
+    colls ? null : pms(`${path}&X-Plex-Container-Start=0&X-Plex-Container-Size=${PAGE}`),
+    ...['genre', 'decade', 'collections'].map(k => pms(`/library/sections/${key}/${k}`).catch(() => ({}))),
+  ]);
+  const collList = cmc.Metadata || [];
+  const tabs = collList.length ? `<nav class="tabs"><a class="toggle" href="#/lib/${key}"${colls ? '' : ' aria-current="page"'}>Library</a>
+    <a class="toggle" href="#/lib/${key}?view=collections"${colls ? ' aria-current="page"' : ''}>Collections</a></nav>` : '';
+  const head = (count, tools = '') => `<header class="page-head"><div><h1>${esc(sec.title || mc?.librarySectionTitle || mc?.title1 || 'Library')}</h1>
+    <p class="muted">${count}</p></div>${tools}</header>${tabs}`;
+  if (colls) return { view: 'lib', art: artOf(collList[0]),
+    html: `<div class="page">${head(`${collList.length} collections`)}<div class="grid">${collList.map(m => card(m)).join('')}</div></div>` };
+
+  const list = mc.Metadata || [], totalN = mc.totalSize ?? list.length, filtered = unwatched || FILTERS.some(k => p.get(k));
+  const sel = (k, label, opts) => opts.length ? `<select data-lib-filter="${k}" aria-label="${label}"><option value="">${label}</option>${opts.map(([v, l]) =>
+    `<option value="${esc(v)}"${v === p.get(k) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '';
+  const dirs = d => (d.Directory || []).map(x => [String(x.key), x.title]);
+  const tools = `<div class="tools"><select data-lib-sort aria-label="Sort by">${SORTS.map(([v, l]) => `<option value="${v}"${v === sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
+    ${sel('genre', 'All genres', dirs(genres))}${sel('decade', 'Any decade', dirs(decades))}
+    ${sec.type === 'movie' ? sel('resolution', 'Any resolution', [['4k', '4K'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['sd', 'SD']]) : ''}
+    <button class="toggle" data-action="toggle-unwatched" aria-pressed="${unwatched}">Unwatched only</button></div>`;
+  const empty = filtered ? 'Nothing here matches these filters.' : 'This library is empty. Add files to its folders on the server and run a scan.';
+  return {
+    view: 'lib', art: artOf(list[0]),
+    html: `<div class="page">${head(`${totalN} ${totalN === 1 ? 'title' : 'titles'}${filtered ? ' match' : ''}`, tools)}
+      ${list.length ? `<div class="grid">${list.map(m => card(m)).join('')}</div>${list.length < totalN ? '<div class="more" id="more"></div>' : ''}`
+        : `<p class="muted" style="margin-top:24px">${empty}</p>`}</div>`,
+    after: () => list.length < totalN && more(path, list.length, totalN),
+  };
+}
+
+// next page when the end of the grid scrolls into view
+function more(path, start, totalN) {
+  const sentinel = $('#more'), grid = $('.grid', main);
+  let busy = false;
+  io = new IntersectionObserver(async ([e]) => {
+    if (!e.isIntersecting || busy) return;
+    busy = true;
+    try {
+      const l = (await pms(`${path}&X-Plex-Container-Start=${start}&X-Plex-Container-Size=${PAGE}`)).Metadata || [];
+      if (!sentinel.isConnected) return;
+      grid.insertAdjacentHTML('beforeend', l.map(m => card(m)).join(''));
+      start += l.length;
+      if (!l.length || start >= totalN) { io.disconnect(); return sentinel.remove(); }
+      io.unobserve(sentinel); io.observe(sentinel); // re-check: the sentinel may still be on screen
+    } catch (err) { toast(err.message); } finally { busy = false; }
+  }, { rootMargin: '900px' });
+  io.observe(sentinel);
+}
+
+async function playlistsView() {
+  const list = (await pms('/playlists?playlistType=video')).Metadata || [];
+  return { view: 'lib', art: null, html: `<div class="page"><header class="page-head"><div><h1>Playlists</h1>
+    <p class="muted">${list.length ? `${list.length} video ${list.length === 1 ? 'playlist' : 'playlists'}` : 'No video playlists yet. Make one in Plex and it shows up here.'}</p></div></header>
+    ${list.length ? `<div class="grid">${list.map(m => card(m)).join('')}</div>` : ''}</div>` };
+}
+
+let queue = [];
+async function playlistView(key) {
+  const [pl, mc] = await Promise.all([pms(`/playlists/${key}`), pms(`/playlists/${key}/items`)]);
+  const p = pl.Metadata[0];
+  queue = (mc.Metadata || []).filter(playable);
+  queue.forEach(x => cache.set(x.ratingKey, x));
+  const time = queue.reduce((a, x) => a + (x.duration || 0), 0);
+  return {
+    view: 'lib', art: artOf(queue[0]),
+    html: `<div class="page"><header class="page-head"><div><h1>${esc(p.title)}</h1><p class="muted">${queue.length} items${time ? `, ${dur(time)}` : ''}</p></div>
+      ${queue.length ? `<div class="tools"><button class="btn primary" data-play="${queue[0].ratingKey}" data-queue data-start>${ICON.play}Play all</button></div>` : ''}</header></div>
+      <section class="episodes">${queue.map(e => epRow(e, `${e.type === 'episode' ? `${e.grandparentTitle}, S${e.parentIndex} E${e.index}` : e.year ?? ''}${e.duration ? `, ${dur(e.duration)}` : ''}`, e.title, true)).join('')}</section>`,
+  };
+}
+
+/* Plex Home: who's watching */
+const UKEY = DEMO ? 'demoUser' : 'user';
+const me = () => store.get(UKEY) ?? (DEMO ? demo.users()[0] : null);
+const face = u => u?.thumb ? `<img src="${esc(u.thumb)}" alt="">` : esc(initials(u?.title || '?'));
+async function profilesView() {
+  const r = DEMO ? demo.users() : await tv('/home/users').catch(() => []), users = Array.isArray(r) ? r : r.users || [];
+  return { view: 'gate', html: `<section class="gate"><div class="gate-box wide">
+    <div class="brand">${ICON.mark}<span>Marquee</span></div>
+    <h1>Who's watching?</h1>
+    <p class="lead">${users.length > 1 ? 'Each profile keeps its own watch history and Continue watching.' : 'This Plex account has no other profiles. Add some under Plex Home in your Plex account settings.'}</p>
+    <div class="profiles">${users.map(u => `<button class="profile" data-action="profile" data-uuid="${esc(u.uuid)}" data-name="${esc(u.title)}"${u.protected ? ' data-pin' : ''}${u.uuid === me()?.uuid ? ' aria-current="true"' : ''}>
+      <span class="face" style="background:hsl(${hash32(u.title) % 360} 30% 28%)">${face(u)}</span>${esc(u.title)}
+      ${u.protected ? '<small>PIN</small>' : u.restricted ? '<small>Managed</small>' : ''}</button>`).join('')}</div>
+    <form class="pin" hidden><input type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN" required><button class="btn primary">Switch</button></form>
+    <p class="status" id="gate-status" role="status"></p>
+    <a class="alt" href="#/">Back to ${DEMO ? 'the library' : 'your server'}</a></div></section>` };
+}
+
+async function switchProfile(uuid, pin = '') {
+  gateStatus('Switching profile.');
+  try {
+    let u;
+    if (DEMO) u = demo.switchUser(uuid);
+    else {
+      const r = await fetch(`https://plex.tv/api/v2/home/users/${uuid}/switch`, { method: 'POST', headers: plexHeaders(store.get('token')), body: new URLSearchParams({ pin }) });
+      if (r.status >= 400 && r.status < 500) return gateStatus(pin ? "That PIN didn't work. Try again." : `plex.tv refused the switch (${r.status}).`);
+      if (!r.ok) throw new Error(`plex.tv answered ${r.status}.`);
+      u = await r.json();
+    }
+    if (player.open) player.close();
+    store.set(UKEY, { uuid: u.uuid, title: u.title, thumb: u.thumb });
+    cache.clear(); sections = null; rail.innerHTML = '';
+    if (DEMO) { toast(`Watching as ${u.title}`); location.hash = '#/'; return; }
+    // each profile has its own server access token: find the same server again under the new sign-in
+    const name = store.get('server')?.name;
+    store.set('token', u.authToken); store.set('server', null);
+    servers = (await tv('/resources?includeHttps=1&includeRelay=1')).filter(r => r.provides?.split(',').includes('server'));
+    const srv = servers.find(x => x.name === name);
+    srv ? connect(srv, {}) : (location.hash = '#/servers');
+  } catch (e) { gateStatus(e.message); }
+}
+document.addEventListener('submit', e => {
+  const f = e.target.closest('.pin');
+  if (!f) return;
+  e.preventDefault();
+  switchProfile(f.dataset.uuid, f.elements[0].value);
+});
+
+async function searchView(q) {
+  q = decodeURIComponent(q);
+  const hubs = ((await pms(`/hubs/search?query=${encodeURIComponent(q)}&limit=12`)).Hub || [])
+    .filter(h => h.Metadata?.length && ['movie', 'show', 'season', 'episode'].includes(h.type));
+  const total = hubs.reduce((n, h) => n + h.Metadata.length, 0);
+  return {
+    view: 'search', art: artOf(hubs[0]?.Metadata[0]),
+    html: `<header class="page search-head"><h1>${esc(q)}</h1><p class="muted" style="margin-top:8px">${total
+      ? `${total} ${total === 1 ? 'match' : 'matches'} across your libraries` : 'Nothing matches that. Check the spelling or try a shorter search.'}</p></header>
+      ${hubs.map(h => row(h.title, h.Metadata, h.type === 'episode')).join('')}`,
+  };
+}
+
+async function itemView(key) {
+  const it = (await pms(`/library/metadata/${key}`)).Metadata[0];
+  cache.set(it.ratingKey, it);
+  let extras;
+  const [kids, similar, leaves] = await Promise.all([
+    it.type === 'collection' ? pms(`/library/collections/${key}/children`)
+      : it.type === 'show' || it.type === 'season' ? pms(`/library/metadata/${key}/children`) : null,
+    it.type === 'show' || it.type === 'movie' ? pms(`/library/metadata/${key}/similar?count=12`).catch(() => ({})) : null,
+    it.type === 'show' ? pms(`/library/metadata/${key}/allLeaves`).catch(() => ({})) : null,
+    it.type === 'show' || it.type === 'movie' ? pms(`/library/metadata/${key}/extras`).catch(() => ({})) : null,
+  ]).then(([k, s, l, x]) => (extras = x?.Metadata || [], [k, s, l]));
+  if (it.type === 'collection') {
+    const list = kids.Metadata || [];
+    return { view: 'lib', art: artOf(it) || artOf(list[0]), html: `<div class="page"><header class="page-head"><div><h1>${esc(it.title)}</h1>
+      <p class="muted">${list.length} titles</p>${it.summary ? `<p class="summary">${esc(it.summary)}</p>` : ''}</div></header>
+      <div class="grid">${list.map(m => card(m)).join('')}</div></div>` };
+  }
+  let below = '';
+  if (it.type === 'show') below += row('Seasons', kids.Metadata || []);
+  if (it.type === 'season') {
+    const eps = kids.Metadata || [];
+    eps.forEach(e => cache.set(e.ratingKey, e));
+    below += `<section class="episodes"><h2>Episodes</h2>${eps.map(e =>
+      epRow(e, `Episode ${e.index}${e.duration ? `, ${dur(e.duration)}` : ''}${e.viewCount && !e.viewOffset ? ', watched' : ''}`, e.title)).join('')}</section>`;
+  }
+  const up = upNext(it.type === 'show' ? leaves?.Metadata : it.type === 'season' ? kids.Metadata : null);
+  if (extras.length) below += row('Trailers and extras', extras, true);
+  if (it.Role?.length) below += people(it.Role);
+  if (similar?.Metadata?.length) below += row('More like this', similar.Metadata);
+
+  const genres = it.Genre?.length ? `<div class="chips">${it.Genre.map(g => `<span>${esc(g.tag)}</span>`).join('')}</div>` : '';
+  const credits = [['Directed by', it.Director, 'director'], ['Written by', it.Writer, 'writer'], ['Studio', it.studio && [{ tag: it.studio }]]]
+    .filter(([, v]) => v?.length).map(([k, v, kind]) => `<div><dt>${k}</dt><dd>${v.slice(0, 3).map(x => {
+      if (x.id) known.set(String(x.id), x);
+      return kind && x.id ? `<a href="${personHref(x, kind)}">${esc(x.tag)}</a>` : esc(x.tag);
+    }).join(', ')}</dd></div>`).join('');
+  return {
+    view: 'item', art: artOf(it),
+    html: `<article class="detail"><img class="poster" src="${img(it.type === 'episode' ? it.grandparentThumb : it.thumb, 500, 750)}" alt="">
+      <div>${headline(it, true)}${genres}<p class="summary full">${esc(it.summary)}</p>${resume(it)}${actions(it, false, up)}
+      ${credits ? `<dl class="credits">${credits}</dl>` : ''}</div></article>${below}`,
+  };
+}
+
+// Everything on the server with this actor, director or writer, one row per library
+async function personView(id, qs) {
+  const p = new URLSearchParams(qs || ''), kind = ['actor', 'director', 'writer'].includes(p.get('kind')) ? p.get('kind') : 'actor';
+  const who = known.get(id) || { tag: p.get('name') || 'Unknown' };
+  sections ??= (await pms('/library/sections')).Directory || [];
+  const libs = sections.filter(x => x.type === 'movie' || x.type === 'show');
+  const found = await Promise.all(libs.map(l => pms(`/library/sections/${l.key}/all?${kind}=${encodeURIComponent(id)}&sort=year:desc`).then(m => m.Metadata || [], () => [])));
+  const n = found.flat().length, role = { actor: 'Appears in', director: 'Directed', writer: 'Wrote' }[kind];
+  return {
+    view: 'lib', art: artOf(found.flat()[0]),
+    html: `<div class="page"><header class="person-head"><div class="face" style="background:hsl(${hash32(who.tag) % 360} 28% 26%)">${personFace(who)}</div>
+      <div><h1>${esc(who.tag)}</h1><p class="muted" style="margin-top:8px">${n ? `${role} ${n} ${n === 1 ? 'title' : 'titles'} on your server` : `Nothing on your server lists ${esc(who.tag)}.`}</p></div></header>
+      ${libs.map((l, i) => found[i].length ? row(l.title, found[i]) : '').join('')}</div>`,
+  };
+}
+
+// What's streaming from the server right now. Refreshes every 5 seconds while the page is open.
+async function activityView() {
+  return { view: 'lib', art: null, after: pollSessions,
+    html: `<div class="page"><header class="page-head"><div><h1>Now playing</h1><p class="muted" id="np-sub">Checking your server.</p></div></header><div class="np" id="np"></div></div>` };
+}
+let npT;
+async function pollSessions() {
+  clearTimeout(npT);
+  const box = $('#np');
+  if (!box) return;
+  let list;
+  try {
+    if (DEMO) list = demo.sessions();
+    else {
+      const s = store.get('server'), r = await fetch(`${s.uri}/status/sessions`, { headers: plexHeaders(s.token) });
+      if (r.status === 401 || r.status === 403) throw new Error(`Only the owner of ${s.name} can see what's playing on it.`);
+      if (!r.ok) throw new Error(`${s.name} answered ${r.status}.`);
+      list = (await r.json()).MediaContainer.Metadata || [];
+    }
+  } catch (e) { if (box.isConnected) $('#np-sub').textContent = e.message; return; }
+  if (!box.isConnected) return; // left the page
+  const name = DEMO ? 'the sample server' : store.get('server').name;
+  $('#np-sub').textContent = list.length ? `${list.length} ${list.length === 1 ? 'stream' : 'streams'} on ${name}` : `Nothing is playing on ${name} right now.`;
+  box.innerHTML = list.map(m => {
+    const [t, s] = names(m), u = m.User || {}, pl = m.Player || {}, ts = m.TranscodeSession;
+    const pct = m.duration ? Math.min(100, (m.viewOffset || 0) / m.duration * 100) : 0;
+    const mode = !ts ? 'Direct play' : ts.videoDecision === 'transcode' ? 'Converting' : 'Direct stream';
+    return `<article class="np-card"><img class="np-art" src="${img(m.type === 'episode' ? m.thumb : artOf(m) || m.thumb, 680, 383)}" alt="">
+      <div class="np-body"><div class="np-t">${esc(t)}</div><div class="muted">${esc(s)}</div>
+        <div class="np-who"><i style="background:hsl(${hash32(u.title || '') % 360} 30% 28%)">${face(u)}</i><span>${esc(u.title || 'Someone')} on ${esc(pl.title || pl.product || 'a device')}</span></div>
+        <div class="np-meta"><span class="badge solid">${pl.state === 'paused' ? 'Paused' : pl.state === 'buffering' ? 'Buffering' : 'Playing'}</span><span class="badge">${mode}</span>
+          ${m.Session?.bandwidth ? `<span>${(m.Session.bandwidth / 1000).toFixed(1)} Mbps</span>` : ''}${pl.local === false ? '<span>Remote</span>' : ''}</div>
+        <div class="resume"><div class="bar"><i style="width:${pct}%"></i></div><span>${clock(m.viewOffset || 0)} / ${clock(m.duration || 0)}</span></div></div></article>`;
+  }).join('');
+  npT = setTimeout(pollSessions, 5000);
+}
+
+/* ---------- Ambient backdrop ---------- */
+const amb = $('#ambient');
+let ambPath;
+function ambient(path) {
+  if (path === ambPath) return;
+  ambPath = path;
+  const fade = () => [...amb.children].forEach(o => { if (o.dataset.path !== path) { o.classList.remove('in'); setTimeout(() => o.remove(), 900); } });
+  if (!path) return fade();
+  const layer = document.createElement('div');
+  layer.className = 'layer'; layer.dataset.path = path;
+  layer.innerHTML = '<img class="wash" alt=""><img class="sharp" alt="">';
+  const [wash, sharp] = layer.children;
+  sharp.onload = () => {
+    if (ambPath !== path) return;
+    amb.append(layer);
+    void layer.offsetWidth; // commit opacity:0 so the fade runs (rAF stalls in background tabs)
+    layer.classList.add('in');
+    fade();
+  };
+  wash.src = sharp.src = img(path, 1280, 720);
+}
+
+let spotT;
+function spotFrom(t) {
+  const c = t.closest?.('#home .card');
+  if (!c) return;
+  clearTimeout(spotT);
+  spotT = setTimeout(() => {
+    const hero = $('#hero'), it = cache.get(c.dataset.key);
+    if (!hero || !it || hero.dataset.key === it.ratingKey) return;
+    hero.dataset.key = it.ratingKey;
+    hero.classList.remove('swap'); void hero.offsetWidth;
+    hero.innerHTML = heroHtml(it);
+    hero.classList.add('swap');
+    ambient(artOf(it));
+  }, 140);
+}
+document.addEventListener('pointerover', e => spotFrom(e.target));
+document.addEventListener('focusin', e => spotFrom(e.target));
+
+/* ---------- Router ---------- */
+const main = $('#main'), rail = $('#rail');
+let nav = 0, sections = null;
+const ROUTES = [
+  [/^#\/login$/, loginView],
+  [/^#\/servers$/, serversView],
+  [/^#\/lib\/(\w+)(?:\?(.*))?$/, libView],
+  [/^#\/item\/(\w+)$/, itemView],
+  [/^#\/search\/(.+)$/, searchView],
+  [/^#\/playlists$/, playlistsView],
+  [/^#\/playlist\/(\w+)$/, playlistView],
+  [/^#\/profiles$/, profilesView],
+  [/^#\/person\/(\w+)(?:\?(.*))?$/, personView],
+  [/^#\/activity$/, activityView],
+];
+
+function renderRail(hash) {
+  if (!rail.firstChild) {
+    const s = DEMO ? { name: 'Sample library' } : store.get('server');
+    rail.innerHTML = `<a class="brand" href="#/">${ICON.mark}<span>Marquee</span></a>
+      <label class="search">${ICON.search}<input type="search" placeholder="Search" aria-label="Search your libraries" data-search autocomplete="off"><kbd>/</kbd></label>
+      <nav><a href="#/">${ICON.home}Home</a><a href="#/playlists">${ICON.list}Playlists</a><a href="#/activity">${ICON.live}Now playing</a><p class="group">Libraries</p>${sections.map(x => `<a href="#/lib/${x.key}">${ICON[x.type] || ICON.movie}${esc(x.title)}</a>`).join('')}</nav>
+      <div class="foot"><a class="who" href="#/profiles" title="Switch profile"><i style="background:hsl(${hash32(me()?.title || '') % 360} 30% 28%)">${face(me())}</i><span>${esc(me()?.title || 'Profiles')}</span></a>
+        <span class="srv">${ICON.server}${esc(s.name)}</span>
+        ${DEMO ? '<button data-action="leave-demo">Sign in with Plex</button>' : '<button data-action="switch">Switch server</button><button data-action="signout">Sign out</button>'}</div>`;
+    if (!me()) tv('/user').then(u => { store.set('user', { uuid: u.uuid, title: u.title || u.username, thumb: u.thumb }); rail.innerHTML = ''; renderRail(location.hash); }).catch(() => {});
+  }
+  const cur = hash.match(/^#\/lib\/\w+/)?.[0] ?? (/^#\/?$/.test(hash) ? '#/' : /^#\/playlists?\b/.test(hash) ? '#/playlists' : hash === '#/activity' ? '#/activity' : null);
+  rail.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === cur));
+  const input = $('[data-search]', rail), q = hash.match(/^#\/search\/(.+)$/)?.[1];
+  if (document.activeElement !== input) input.value = q ? decodeURIComponent(q) : '';
+}
+
+async function route() {
+  const n = ++nav, hash = location.hash || '#/';
+  if (!DEMO) {
+    if (!store.get('token')) { if (hash !== '#/login') return void (location.hash = '#/login'); }
+    else if (!store.get('server') && hash !== '#/servers') return void (location.hash = '#/servers');
+  }
+  document.body.classList.add('busy');
+  try {
+    const [re, fn] = ROUTES.find(([re]) => re.test(hash)) ?? [/(?:)/, homeView];
+    const out = await fn(...(hash.match(re)?.slice(1) ?? []));
+    if (out.view !== 'gate' && !sections) sections = (await pms('/library/sections')).Directory || [];
+    if (n !== nav) return;
+    document.body.dataset.view = out.view;
+    if (out.view !== 'gate') renderRail(hash);
+    io?.disconnect();
+    main.innerHTML = out.html;
+    ambient(out.art);
+    window.scrollTo(0, 0);
+    main.querySelectorAll('.scroller').forEach(slideState);
+    out.after?.();
+  } catch (e) {
+    if (n !== nav) return;
+    const gate = document.body.dataset.view === 'gate';
+    main.innerHTML = `<div class="${gate ? 'gate' : 'page'}"><div class="${gate ? 'gate-box' : ''}"><h1>This page didn't load</h1>
+      <p class="muted" style="margin-top:12px">${esc(e.message)}</p>
+      <button class="btn primary" data-action="retry">Try again</button>
+      ${DEMO ? '' : `<button class="btn ghost" data-action="${store.get('server') ? 'switch' : 'signout'}">${store.get('server') ? 'Switch server' : 'Sign out'}</button>`}</div></div>`;
+  } finally {
+    if (n === nav) document.body.classList.remove('busy');
+  }
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- Search, library controls, watched ---------- */
+let searchT;
+document.addEventListener('input', e => {
+  if (!e.target.matches('[data-search]')) return;
+  clearTimeout(searchT);
+  searchT = setTimeout(() => {
+    const q = e.target.value.trim(), h = q ? '#/search/' + encodeURIComponent(q) : '#/';
+    if (location.hash.startsWith('#/search/')) { history.replaceState(null, '', h); route(); } // typing shouldn't flood history
+    else if (q) location.hash = h;
+  }, 260);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && !e.target.matches('input, textarea, select') && (!player.open || player.classList.contains('mini'))) { e.preventDefault(); $('[data-search]')?.focus(); }
+  if (e.key === 'Escape' && e.target.matches('[data-search]')) { e.target.value = ''; e.target.blur(); if (location.hash.startsWith('#/search/')) location.hash = '#/'; }
+});
+
+function setLib(patch) {
+  const [, key, qs] = location.hash.match(/^#\/lib\/(\w+)\??(.*)$/);
+  const p = new URLSearchParams(qs);
+  for (const [k, v] of Object.entries(patch)) v ? p.set(k, v) : p.delete(k);
+  location.hash = `#/lib/${key}${p.size ? '?' + p : ''}`;
+}
+document.addEventListener('change', e => {
+  if (e.target.matches('[data-lib-sort]')) setLib({ sort: e.target.value === 'titleSort' ? '' : e.target.value });
+  if (e.target.matches('[data-lib-filter]')) setLib({ [e.target.dataset.libFilter]: e.target.value });
+});
+
+async function toggleWatched(key) {
+  const it = cache.get(key), seen = isWatched(it);
+  try {
+    await act(`/:/${seen ? 'unscrobble' : 'scrobble'}?identifier=com.plexapp.plugins.library&key=${key}`);
+    toast(seen ? 'Marked as unwatched' : 'Marked as watched');
+    route();
+  } catch (e) { toast(e.message); }
+}
+
+async function dropCW(key) {
+  try {
+    await act(`/actions/removeFromContinueWatching?ratingKey=${key}`, 'PUT');
+    const box = main.querySelector(`.cbox[data-drop][data-key="${key}"]`), sc = box?.closest('.scroller');
+    box?.remove();
+    if (sc) sc.children.length ? slideState(sc) : sc.closest('.row').remove();
+    toast('Removed from Continue watching');
+  } catch (e) { toast(e.message); }
+}
+
+/* ---------- Card menu: ⋯ button or right-click on a card ---------- */
+const menuEl = $('#menu');
+let menuFor = null; // { key, opener }
+const mi = (m, label, extra = '') => `<button class="mi" role="menuitem" data-m="${m}"${extra}>${esc(label)}</button>`;
+
+function openMenu(key, opener, x, y) {
+  const it = cache.get(key);
+  if (!it) return;
+  closeMenu();
+  menuFor = { key, opener };
+  const drop = !!opener.closest('.cbox[data-drop]');
+  menuEl.innerHTML = [
+    mi('watched', isWatched(it) ? 'Mark as unwatched' : 'Mark as watched'),
+    it.type === 'episode' && mi('go', 'Go to show', ` data-href="#/item/${it.grandparentRatingKey}"`) + mi('go', 'Go to season', ` data-href="#/item/${it.parentRatingKey}"`),
+    it.type === 'season' && mi('go', 'Go to show', ` data-href="#/item/${it.parentRatingKey}"`),
+    (it.type === 'movie' || it.type === 'show') && mi('go', 'Details', ` data-href="#/item/${it.ratingKey}"`),
+    mi('lists', 'Add to playlist'),
+    drop && '<hr>' + mi('drop', 'Remove from Continue watching'),
+  ].filter(Boolean).join('');
+  opener.setAttribute?.('aria-expanded', 'true');
+  menuEl.hidden = false;
+  place(x, y);
+  menuEl.querySelector('.mi').focus();
+}
+function place(x, y) {
+  const r = menuEl.getBoundingClientRect();
+  menuEl.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
+  menuEl.style.top = Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y) + 'px';
+}
+function closeMenu(refocus) {
+  if (menuEl.hidden) return;
+  menuEl.hidden = true;
+  menuFor?.opener.setAttribute?.('aria-expanded', 'false');
+  if (refocus) menuFor?.opener.focus?.();
+  menuFor = null;
+}
+
+// Plex identifies library items in playlists by a URI that includes the server's id
+async function itemUri(key) {
+  if (DEMO) return `server://demo/com.plexapp.plugins.library/library/metadata/${key}`;
+  const s = store.get('server');
+  if (!s.id) { s.id = (await (await pmsFetch('/identity')).json()).MediaContainer.machineIdentifier; store.set('server', s); }
+  return `server://${s.id}/com.plexapp.plugins.library/library/metadata/${key}`;
+}
+
+async function showLists() {
+  const { key } = menuFor, top = parseFloat(menuEl.style.top);
+  menuEl.innerHTML = '<small>Loading playlists.</small>';
+  const lists = ((await pms('/playlists?playlistType=video').catch(() => ({}))).Metadata || []).filter(p => !+p.smart);
+  if (menuFor?.key !== key) return;
+  menuEl.innerHTML = `<small>Add to playlist</small>${lists.map(p => mi('add', p.title, ` data-pl="${p.ratingKey}"`)).join('')}${lists.length ? '<hr>' : ''}
+    <form data-m="create"><input placeholder="New playlist" aria-label="New playlist name" required maxlength="80"><button>Create</button></form>`;
+  place(parseFloat(menuEl.style.left), top);
+  (menuEl.querySelector('.mi') || menuEl.querySelector('input')).focus();
+}
+
+async function menuAction(m, el) {
+  const { key } = menuFor || {};
+  if (!key) return;
+  if (m === 'lists') return showLists();
+  if (m === 'go') { closeMenu(); location.hash = el.dataset.href; return; }
+  closeMenu();
+  if (m === 'watched') return toggleWatched(key);
+  if (m === 'drop') return dropCW(key);
+  try {
+    const uri = encodeURIComponent(await itemUri(key));
+    if (m === 'add') { await act(`/playlists/${el.dataset.pl}/items?uri=${uri}`, 'PUT'); toast(`Added to ${el.textContent}`); }
+    if (m === 'create') {
+      const title = el.querySelector('input').value.trim();
+      await act(`/playlists?type=video&smart=0&title=${encodeURIComponent(title)}&uri=${uri}`, 'POST');
+      toast(`Created playlist ${title}`);
+    }
+  } catch (e) { toast(e.message); }
+}
+menuEl.addEventListener('click', e => { const b = e.target.closest('button.mi'); if (b) menuAction(b.dataset.m, b); });
+menuEl.addEventListener('submit', e => { e.preventDefault(); menuAction('create', e.target); });
+menuEl.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); return closeMenu(true); }
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const items = [...menuEl.querySelectorAll('.mi, input')], i = items.indexOf(document.activeElement);
+  e.preventDefault();
+  items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+});
+document.addEventListener('pointerdown', e => { if (!menuEl.hidden && !menuEl.contains(e.target) && !e.target.closest('[data-action=menu]')) closeMenu(); });
+document.addEventListener('contextmenu', e => {
+  const box = e.target.closest('.cbox');
+  const btn = box?.querySelector('[data-action=menu]');
+  if (!btn) return;
+  e.preventDefault();
+  openMenu(btn.dataset.key, btn, e.clientX, e.clientY);
+});
+window.addEventListener('hashchange', () => closeMenu());
+window.addEventListener('resize', () => closeMenu());
+document.addEventListener('scroll', () => closeMenu(), true);
+
+/* ---------- Sign in + server ---------- */
+const gateStatus = msg => { const el = $('#gate-status'); if (el) el.textContent = msg; };
+
+async function signIn(btn) {
+  const win = window.open('about:blank', 'plexauth', 'width=600,height=720'); // open now, while the click still counts
+  if (!win) return gateStatus('Your browser blocked the Plex window. Allow pop-ups for this page and try again.');
+  btn.disabled = true;
+  try {
+    const pin = await tv('/pins?strong=true', { method: 'POST' });
+    const q = new URLSearchParams({ clientID: store.get('cid'), code: pin.code, 'context[device][product]': PRODUCT });
+    const url = 'https://app.plex.tv/auth#?' + q;
+    win.location = url;
+    // don't trust win.closed: some embedded browsers report a live popup as closed. Keep polling the PIN instead.
+    $('#gate-status').innerHTML = `Waiting for you to approve Marquee in the Plex window. <a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:underline">Open the Plex page</a> if it didn't appear.`;
+    for (const end = Date.now() + 5 * 60e3; Date.now() < end;) {
+      await sleep(1500);
+      const p = await tv('/pins/' + pin.id);
+      if (p.authToken) { store.set('token', p.authToken); store.set('user', null); try { win.close(); } catch {} location.hash = '#/servers'; return; }
+    }
+    gateStatus('Sign-in timed out. Try again.');
+  } catch (e) {
+    win?.close();
+    gateStatus(e.message);
+  }
+  btn.disabled = false;
+}
+
+async function connect(srv, btn) {
+  btn.disabled = true;
+  gateStatus(`Connecting to ${srv.name}.`);
+  const token = srv.accessToken || store.get('token');
+  try {
+    // fastest reachable address wins; plex.direct HTTPS ones keep working when this page is served over HTTPS
+    const uri = await Promise.any((srv.connections || []).map(async c => {
+      const r = await fetch(c.uri + '/identity', { headers: plexHeaders(token), signal: AbortSignal.timeout(5000) });
+      if (!r.ok) throw new Error(r.status);
+      return c.uri;
+    }));
+    store.set('server', { name: srv.name, uri, token });
+    sections = null; rail.innerHTML = '';
+    location.hash = '#/';
+  } catch {
+    gateStatus(`Couldn't reach ${srv.name}. Check that it's running and that this device can reach it.`);
+    btn.disabled = false;
+  }
+}
+
+function signOut() { store.set('token', null); store.set('server', null); store.set('user', null); sections = null; rail.innerHTML = ''; location.hash = '#/login'; }
+
+/* ---------- Player ---------- */
+const player = $('#player'), video = $('video', player), pq = s => $(s, player);
+const DEMO_STREAM = 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'; // public test clip that stands in for your file in ?demo
+const QUALITY = [[20000, 'Best available', ''], [8000, '1080p, 8 Mbps', '1920x1080'], [4000, '720p, 4 Mbps', '1280x720'], [2000, '480p, 2 Mbps', '854x480']];
+const P = { it: null, offset: 0, session: null, hls: null, beat: null, next: null, nextShown: false, countT: null, hideT: null, drag: null, bitrate: store.get('bitrate') ?? 20000 };
+
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 4500);
+}
+
+// Position on the title's own timeline. A Plex transcode that starts at `offset` reports currentTime from 0.
+const pos = () => P.offset + (video.currentTime || 0);
+const total = () => DEMO ? (video.duration || 0) : (P.it?.duration || 0) / 1000;
+const marker = type => P.it?.Marker?.find(m => m.type === type);
+
+async function play(rk, fromStart, q = null) {
+  let it = cache.get(rk);
+  if (!it) return;
+  try { it = (await pms(`/library/metadata/${rk}?includeMarkers=1`)).Metadata[0]; } catch {} // full metadata: streams + intro markers
+  if (P.it) teardown();
+  P.it = it; P.next = null; P.nextShown = false; P.noDirect = false; P.queue = q;
+  const [t] = names(it);
+  pq('.pt').textContent = t;
+  pq('.ps').textContent = it.type === 'episode' ? `S${it.parentIndex} E${it.index}  ${it.title}` : it.type === 'clip' ? EXTRA[it.subtype] || 'Extra' : it.year || '';
+  pq('.p-next').hidden = pq('.p-skip').hidden = pq('.p-panel').hidden = true;
+  pq('[data-p=panel]').setAttribute('aria-expanded', 'false');
+  renderPanel();
+  if (!player.open) player.showModal();
+  else if (player.classList.contains('mini')) setMini(false); // picking something new while the mini player runs
+  pq('.p-scrub').focus();
+  showUI();
+  load(fromStart ? 0 : (it.viewOffset || 0) / 1000);
+  loadSubs(); loadBif();
+  if (q) P.next = q[q.findIndex(x => x.ratingKey === it.ratingKey) + 1] || null; // playlist: the next item, whatever it is
+  else if (it.type === 'episode' && it.grandparentRatingKey) {
+    // every episode of the show in order, so the last episode of a season leads into the next season
+    pms(`/library/metadata/${it.grandparentRatingKey}/allLeaves`).then(c => {
+      if (P.it !== it) return;
+      const eps = (c.Metadata || []).filter(e => (e.parentIndex > 0) === (it.parentIndex > 0)) // keep specials (season 0) out of the run
+        .sort((a, b) => a.parentIndex - b.parentIndex || a.index - b.index);
+      const i = eps.findIndex(e => e.ratingKey === it.ratingKey);
+      P.next = i >= 0 ? eps[i + 1] || null : null;
+    }).catch(() => {});
+  }
+  if (!DEMO) P.beat = setInterval(() => timeline(video.paused ? 'paused' : 'playing'), 10000);
+}
+
+async function load(from) {
+  stopTranscode();
+  P.hls?.destroy(); P.hls = null;
+  player.classList.add('loading');
+  let src, seekTo = 0;
+  P.direct = canDirect();
+  renderPanel();
+  if (DEMO) { src = DEMO_STREAM; P.offset = 0; seekTo = from; }
+  else if (P.direct) {
+    // the browser plays the file itself: no transcode, full quality, instant seeking
+    const s = store.get('server');
+    P.offset = 0; P.start = Math.max(0, Math.floor(from)); P.session = null;
+    video.src = `${s.uri}${part().key}?X-Plex-Token=${s.token}${P.start ? `#t=${P.start}` : ''}`;
+    return video.play().catch(() => {});
+  } else {
+    const s = store.get('server'), { Accept, ...hdr } = plexHeaders(s.token), res = QUALITY.find(q => q[0] === P.bitrate)?.[2];
+    // Plex's playlist spans the whole title and the video clock is the title's own clock;
+    // `offset` only tells the transcoder where to begin, so position math needs no shift.
+    P.offset = 0;
+    P.start = Math.max(0, Math.floor(from));
+    P.session = crypto.randomUUID();
+    const q = new URLSearchParams({
+      path: `/library/metadata/${P.it.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'hls', fastSeek: 1,
+      directPlay: 0, directStream: 1, directStreamAudio: 1, videoQuality: 100, maxVideoBitrate: P.bitrate, ...(res && { videoResolution: res }),
+      subtitles: textSub(selSub()) ? 'none' : 'burn', subtitleSize: 100, audioBoost: 100, location: 'lan', session: P.session, offset: P.start,
+      'X-Plex-Session-Identifier': P.session,
+      'X-Plex-Client-Profile-Extra': 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac,mp3)',
+      ...hdr,
+    });
+    // The server only starts a real transcode (lower quality, burned subtitles) after a decision call for the same session.
+    const session = P.session;
+    try {
+      const d = (await (await fetch(`${s.uri}/video/:/transcode/universal/decision?${q}`, { headers: { Accept: 'application/json' } })).json()).MediaContainer;
+      if (P.session !== session) return; // a newer load started while we waited
+      if (d.generalDecisionCode >= 2000) { toast(`${s.name} can't play this: ${d.generalDecisionText}`); return player.close(); }
+    } catch {
+      if (P.session !== session) return;
+      toast(`Couldn't reach ${s.name} to start playback.`); return player.close();
+    }
+    src = `${s.uri}/video/:/transcode/universal/start.m3u8?${q}`;
+  }
+  // hls.js first: Chrome's newer built-in HLS floods Plex with segment requests and never starts. Native only where there's no MSE (iPhone).
+  if (window.Hls?.isSupported()) {
+    const s = store.get('server');
+    P.hls = new Hls(DEMO ? {} : { startPosition: P.start, xhrSetup: x => { x.setRequestHeader('X-Plex-Token', s.token); x.setRequestHeader('X-Plex-Client-Identifier', store.get('cid')); } });
+    P.hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { toast(`Playback stopped: ${d.details}. The server may not be able to transcode this file.`); player.close(); } });
+    P.hls.loadSource(src);
+    P.hls.attachMedia(video);
+  } else if (video.canPlayType('application/vnd.apple.mpegurl')) video.src = src;
+  else { player.close(); return toast("This browser can't play HLS video."); }
+  // demo clip is shorter than the title: resume at the same fraction of the way through
+  if (seekTo) video.addEventListener('loadedmetadata', () => { video.currentTime = seekTo / (P.it.duration / 1000) * video.duration; }, { once: true });
+  video.play().catch(() => {});
+}
+
+const part = () => P.it?.Media?.[0]?.Part?.[0];
+const selSub = () => part()?.Stream?.find(s => s.streamType === 3 && s.selected);
+// The browser can draw subtitles that sit next to the video as text files. Embedded ones only leave the server
+// through the transcoder (as ASS segments, no WebVTT track), so those stay burned into the picture.
+const textSub = s => !!s && (DEMO || (!!s.key && /^(srt|subrip|vtt|webvtt)$/i.test(s.codec)));
+function canDirect() {
+  const m = P.it.Media?.[0], audio = part()?.Stream?.filter(s => s.streamType === 2) || [], sub = selSub();
+  return !DEMO && !P.noDirect && P.bitrate === QUALITY[0][0]
+    && /^\/library\/parts\//.test(part()?.key) // files on your server only; online trailers are proxied and must go through the transcoder
+    && /^(mp4|m4v|mov|webm)$/.test(m?.container) && /^(h264|vp9|av1)$/.test(m?.videoCodec) && /^(aac|mp3|opus|flac)$/.test(m?.audioCodec)
+    && (audio.length < 2 || audio[0].selected) // the browser always plays the file's first audio track
+    && (!sub || textSub(sub));
+}
+// a file the browser turned out not to decode: let the server convert it instead
+video.addEventListener('error', () => {
+  if (!P.direct || !P.it || !video.error) return;
+  P.noDirect = true;
+  toast("This browser can't play the original file. Your server is converting it.");
+  load(pos());
+});
+
+let subUrl;
+// move every cue earlier (−) or later (+) when the subtitle file is out of step with the picture
+function shiftSubs(d) {
+  const cues = video.textTracks[0]?.cues;
+  if (!cues || !textSub(selSub())) return;
+  P.subShift = Math.round(((P.subShift || 0) + d) * 100) / 100;
+  for (const c of cues) {
+    const s = Math.max(0, c.startTime + d), e = Math.max(0, c.endTime + d);
+    if (d > 0) { c.endTime = e; c.startTime = s; } else { c.startTime = s; c.endTime = e; } // never let end fall before start
+  }
+  renderPanel();
+  toast(`Subtitles ${P.subShift === 0 ? 'back in their original timing' : `${Math.abs(P.subShift).toFixed(2)} s ${P.subShift > 0 ? 'later' : 'earlier'}`}`);
+}
+async function loadSubs() {
+  P.subShift = 0;
+  video.querySelectorAll('track').forEach(t => t.remove());
+  URL.revokeObjectURL(subUrl);
+  const it = P.it, sub = selSub();
+  if (!textSub(sub)) return;
+  try {
+    let text = DEMO ? demo.subs(String(sub.id)) : await (await pmsFetch(sub.key)).text();
+    if (P.it !== it) return;
+    text = text.replace(/^\uFEFF/, '').replace(/\r/g, '');
+    if (!text.startsWith('WEBVTT')) text = 'WEBVTT\n\n' + text.replace(/(\d\d:\d\d:\d\d),(\d\d\d)/g, '$1.$2'); // SRT → WebVTT
+    const tr = Object.assign(document.createElement('track'), { kind: 'subtitles', label: sub.displayTitle, default: true,
+      src: subUrl = URL.createObjectURL(new Blob([text], { type: 'text/vtt' })) });
+    tr.addEventListener('load', () => liftCues(player.classList.contains('ui')));
+    video.append(tr);
+    tr.track.mode = 'showing';
+  } catch { toast("Couldn't load those subtitles."); }
+}
+
+// Preview frames: Plex stores them per file as a BIF (a JPEG every few seconds) once
+// "Generate video preview thumbnails" is on in the server settings.
+async function loadBif() {
+  P.bif = null;
+  const it = P.it, pt = part();
+  if (DEMO || pt?.indexes !== 'sd') return;
+  try {
+    const buf = await (await pmsFetch(`/library/parts/${pt.id}/indexes/sd`)).arrayBuffer(), v = new DataView(buf);
+    if (P.it !== it || v.getUint32(0) !== 0x89424946) return; // "\x89BIF"
+    P.bif = { buf, n: v.getUint32(12, true), step: v.getUint32(16, true) || 1000, at: i => v.getUint32(64 + i * 8 + 4, true), urls: [] };
+  } catch {}
+}
+function frameAt(sec) {
+  if (DEMO) return img('/f' + Math.floor(sec / 20), 240, 135); // stand-in frames for the sample clip
+  const b = P.bif;
+  if (!b) return '';
+  const i = Math.max(0, Math.min(b.n - 1, Math.floor(sec * 1000 / b.step)));
+  return b.urls[i] ??= URL.createObjectURL(new Blob([b.buf.slice(b.at(i), b.at(i + 1))], { type: 'image/jpeg' }));
+}
+
+function seek(sec) {
+  sec = Math.max(0, Math.min(total() - 1, sec));
+  const rel = sec - P.offset, sk = video.seekable;
+  if (DEMO || (rel >= 0 && sk.length && rel <= sk.end(sk.length - 1))) video.currentTime = DEMO ? sec : rel;
+  else load(sec); // before the transcode's start: ask the server for a new one from there
+  paint();
+}
+
+function stopTranscode() {
+  if (DEMO || !P.session) return Promise.resolve();
+  const s = store.get('server'), id = P.session;
+  P.session = null;
+  return fetch(`${s.uri}/video/:/transcode/universal/stop?session=${id}`, { headers: plexHeaders(s.token) }).catch(() => {});
+}
+
+function timeline(state, time = pos(), it = P.it, session = P.session) {
+  if (DEMO || !it) return;
+  const s = store.get('server');
+  const q = new URLSearchParams({ ratingKey: it.ratingKey, key: `/library/metadata/${it.ratingKey}`, state, time: Math.round(time * 1000), duration: it.duration || 0 });
+  fetch(`${s.uri}/:/timeline?${q}`, { headers: { ...plexHeaders(s.token), 'X-Plex-Session-Identifier': session || '' } }).catch(() => {});
+}
+
+function teardown() {
+  clearInterval(P.beat); clearInterval(P.countT);
+  const at = pos(), it = P.it;
+  P.it = null; // the pause that detaching fires must not report a position of 0
+  P.hls?.destroy(); P.hls = null;
+  P.bif?.urls.forEach(u => URL.revokeObjectURL(u)); P.bif = null;
+  video.querySelectorAll('track').forEach(t => t.remove());
+  video.removeAttribute('src'); video.load();
+  // report "stopped" last: anything still downloading or converting would otherwise make Plex list the stream again
+  const session = P.session;
+  stopTranscode().then(() => timeline('stopped', at, it, session));
+}
+
+/* paint: scrubber, time, skip intro, up next */
+function paint() {
+  if (!P.it) return;
+  const t = total(), p = P.drag ?? pos(), pct = t ? Math.min(100, p / t * 100) : 0;
+  pq('.p-played').style.width = pq('.p-mini-bar i').style.width = pct + '%';
+  pq('.p-knob').style.left = pct + '%';
+  const b = video.buffered;
+  pq('.p-buf').style.width = (t && b.length ? Math.min(100, (P.offset + b.end(b.length - 1)) / t * 100) : 0) + '%';
+  pq('.p-time').innerHTML = t ? `${clock(p * 1000)} <span>/ ${clock(t * 1000)}</span>` : '';
+  pq('.p-ends').textContent = t ? `Ends at ${new Date(Date.now() + (t - p) * 1000 / (video.playbackRate || 1)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
+  const sc = pq('.p-scrub');
+  sc.setAttribute('aria-valuemax', Math.round(t)); sc.setAttribute('aria-valuenow', Math.round(p)); sc.setAttribute('aria-valuetext', `${clock(p * 1000)} of ${clock(t * 1000)}`);
+  const intro = marker('intro'), mk = pq('.p-mark');
+  mk.hidden = !(intro && t);
+  if (intro && t) { mk.style.left = intro.startTimeOffset / 10 / t + '%'; mk.style.width = (intro.endTimeOffset - intro.startTimeOffset) / 10 / t + '%'; }
+  pq('.p-skip').hidden = !(intro && p * 1000 >= intro.startTimeOffset && p * 1000 < intro.endTimeOffset - 1500);
+  // episodes can carry several credits markers (mid-episode songs, stingers): the final one is where the episode ends
+  const cr = P.it.Marker?.filter(m => m.type === 'credits') || [], credits = cr.find(m => m.final) || cr.at(-1);
+  if (P.next && !P.nextShown && t && p >= (credits ? credits.startTimeOffset / 1000 : t - 30)) showNext();
+}
+['timeupdate', 'progress', 'durationchange', 'seeking'].forEach(ev => video.addEventListener(ev, paint));
+video.addEventListener('waiting', () => player.classList.add('loading'));
+['playing', 'canplay', 'seeked'].forEach(ev => video.addEventListener(ev, () => player.classList.remove('loading')));
+video.addEventListener('play', () => { player.classList.remove('paused'); timeline('playing'); showUI(); });
+video.addEventListener('pause', () => { player.classList.add('paused'); timeline('paused'); showUI(); });
+const playNext = () => play(P.next.ratingKey, true, P.queue);
+video.addEventListener('ended', () => P.next ? playNext() : player.close());
+
+function showNext() {
+  const n = P.next;
+  P.nextShown = true;
+  cache.set(n.ratingKey, n);
+  const box = pq('.p-next');
+  box.innerHTML = `<img src="${img(n.type === 'episode' ? n.thumb : artOf(n) || n.thumb, 256, 144)}" alt=""><small>Up next${n.type === 'episode' ? `, S${n.parentIndex} E${n.index}` : ''}</small><b>${esc(n.title)}</b>
+    <div class="acts"><button class="btn primary" data-p="next">${ICON.play}Play now</button><button class="btn ghost" data-p="next-cancel">Hide</button></div>`;
+  box.hidden = false;
+  let left = 10;
+  clearInterval(P.countT);
+  P.countT = setInterval(() => { if (!video.paused && --left <= 0) { clearInterval(P.countT); playNext(); } }, 1000);
+}
+
+/* Audio, subtitles, quality */
+function renderPanel() {
+  const streams = P.it.Media?.[0]?.Part?.[0]?.Stream || [];
+  const audio = streams.filter(s => s.streamType === 2), subs = streams.filter(s => s.streamType === 3);
+  const col = (title, opts) => `<section><h3>${title}</h3>${opts.map(([label, attrs, on]) =>
+    `<button class="opt" ${attrs} aria-pressed="${!!on}">${ICON.check}<span>${esc(label)}</span></button>`).join('')}</section>`;
+  pq('.p-panel').innerHTML =
+    (audio.length ? col('Audio', audio.map(s => [s.displayTitle, `data-p="stream" data-kind="audio" data-id="${s.id}"`, s.selected])) : '') +
+    col('Subtitles', [['Off', 'data-p="stream" data-kind="subtitle" data-id="0"', !subs.some(s => s.selected)],
+      ...subs.map(s => [s.displayTitle, `data-p="stream" data-kind="subtitle" data-id="${s.id}"`, s.selected])]).replace(/<\/section>$/,
+      textSub(selSub()) ? `<div class="sync" role="group" aria-label="Subtitle timing (G and H keys)"><button data-p="subsync" data-d="-0.25" aria-label="Subtitles earlier">−</button>
+        <span>${P.subShift > 0 ? '+' : ''}${(P.subShift || 0).toFixed(2)} s</span><button data-p="subsync" data-d="0.25" aria-label="Subtitles later">+</button></div></section>`
+      : selSub() ? '<p class="p-mode">Built into the picture by the server.<br>Timing can only be changed for subtitle files.</p></section>' : '</section>') +
+    col('Quality', QUALITY.map(([b, l]) => [l, `data-p="quality" data-b="${b}"`, b === P.bitrate])).replace(/<\/section>$/,
+      `<p class="p-mode">${DEMO ? 'Sample stream' : P.direct ? 'Playing the original file' : 'Converted by your server'}</p></section>`) +
+    col('Speed', [.5, .75, 1, 1.25, 1.5, 2].map(r => [r === 1 ? 'Normal' : `${r}×`, `data-p="speed" data-r="${r}"`, r === video.defaultPlaybackRate]));
+}
+
+async function pickStream(kind, id) {
+  const part = P.it.Media?.[0]?.Part?.[0];
+  if (!part) return;
+  part.Stream.filter(s => s.streamType === (kind === 'audio' ? 2 : 3)).forEach(s => { s.selected = String(s.id) === id; });
+  renderPanel();
+  if (DEMO) return kind === 'subtitle' ? loadSubs() : toast('The sample clip has one audio track. On your server this switches it.');
+  const s = store.get('server');
+  try {
+    await fetch(`${s.uri}/library/parts/${part.id}?${kind}StreamID=${id}&allParts=1`, { method: 'PUT', headers: plexHeaders(s.token) });
+    if (kind === 'subtitle') loadSubs();
+    load(pos()); // the transcoder picks the new track up on restart
+  } catch { toast("Couldn't switch tracks. Try again."); }
+}
+
+/* Controls visibility */
+// subtitles move up out of the way while the controls are showing
+const liftCues = up => [...video.textTracks[0]?.cues || []].forEach(c => { c.line = up && !player.classList.contains('mini') ? -4 : 'auto'; });
+function showUI() {
+  if (!player.classList.contains('ui')) { player.classList.add('ui'); liftCues(true); }
+  clearTimeout(P.hideT);
+  P.hideT = setTimeout(() => { if (!video.paused && pq('.p-panel').hidden && P.drag == null) { player.classList.remove('ui'); liftCues(false); } }, 2800);
+}
+player.addEventListener('pointermove', showUI);
+player.addEventListener('focusin', showUI);
+
+const flash = paused => {
+  const f = pq('.p-flash');
+  f.innerHTML = paused ? '<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>'
+                       : '<svg viewBox="0 0 24 24"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+  f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+};
+const togglePlay = () => { video.paused ? video.play().catch(() => {}) : video.pause(); flash(!video.paused); };
+const toggleFs = () => document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen?.();
+const setVol = d => { video.muted = false; video.volume = Math.max(0, Math.min(1, video.volume + d)); };
+const skipIntro = () => { const m = marker('intro'); if (m && !pq('.p-skip').hidden) seek(m.endTimeOffset / 1000); };
+// Minimize/expand: reopen the same <dialog> non-modal (mini) or modal (full). The video element never leaves the page, so playback carries on.
+function setMini(on) {
+  if (!P.it || player.classList.contains('mini') === on) return;
+  if (document.fullscreenElement) document.exitFullscreen();
+  if (on) togglePanel(false);
+  P.switching = true; // the close() below is a re-open, not a stop
+  player.close();
+  player.classList.toggle('mini', on);
+  on ? player.show() : player.showModal();
+  if (!on) pq('.p-scrub').focus();
+  showUI();
+  liftCues(true);
+}
+const togglePanel = open => {
+  const panel = pq('.p-panel');
+  panel.hidden = !(open ?? panel.hidden);
+  pq('[data-p=panel]').setAttribute('aria-expanded', String(!panel.hidden));
+  showUI();
+};
+
+player.addEventListener('click', e => {
+  const t = e.target.closest('[data-p]');
+  if (!t) {
+    if (e.target.classList.contains('p-mini')) setMini(false);
+    else if (e.target === video || e.target.classList.contains('p-ui')) pq('.p-panel').hidden ? togglePlay() : togglePanel(false);
+    return;
+  }
+  if (!P.it && t.dataset.p !== 'back') return; // player already torn down (e.g. after a playback error)
+  ({
+    back: () => player.close(),
+    mini: () => setMini(true),
+    expand: () => setMini(false),
+    toggle: togglePlay,
+    back10: () => seek(pos() - 10),
+    fwd30: () => seek(pos() + 30),
+    mute: () => { video.muted = !video.muted; },
+    fs: toggleFs,
+    panel: () => togglePanel(),
+    skip: skipIntro,
+    next: playNext,
+    subsync: () => shiftSubs(+t.dataset.d),
+    speed: () => { video.playbackRate = video.defaultPlaybackRate = +t.dataset.r; renderPanel(); },
+    'next-cancel': () => { clearInterval(P.countT); pq('.p-next').hidden = true; },
+    stream: () => pickStream(t.dataset.kind, t.dataset.id),
+    quality: () => { P.bitrate = +t.dataset.b; store.set('bitrate', P.bitrate); renderPanel(); if (DEMO) toast('The sample clip has one quality. On your server this changes the stream.'); else load(pos()); },
+  })[t.dataset.p]?.();
+});
+player.addEventListener('dblclick', e => { if (e.target === video || e.target.classList.contains('p-ui')) toggleFs(); });
+
+player.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=range]') && /^Arrow/.test(e.key)) return;
+  if (e.key === ' ' && e.target.closest('button')) return;
+  const keys = {
+    ' ': togglePlay, k: togglePlay, ArrowLeft: () => seek(pos() - 10), ArrowRight: () => seek(pos() + 10), j: () => seek(pos() - 10), l: () => seek(pos() + 10),
+    ArrowUp: () => setVol(.1), ArrowDown: () => setVol(-.1), f: toggleFs, m: () => { video.muted = !video.muted; }, s: skipIntro,
+    g: () => shiftSubs(-0.1), h: () => shiftSubs(0.1),
+  };
+  const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  if (fn) { e.preventDefault(); fn(); showUI(); }
+});
+// Esc closes the menu first, then minimizes; stopping is the ✕ button
+player.addEventListener('cancel', e => { e.preventDefault(); pq('.p-panel').hidden ? setMini(true) : togglePanel(false); });
+document.addEventListener('fullscreenchange', () => player.classList.toggle('fs', !!document.fullscreenElement));
+
+/* Scrubber: drag to preview, release to seek */
+const scrub = pq('.p-scrub');
+const scrubAt = e => { const r = scrub.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * total(); };
+scrub.addEventListener('pointerdown', e => { scrub.setPointerCapture(e.pointerId); P.drag = scrubAt(e); scrub.classList.add('dragging'); paint(); });
+scrub.addEventListener('pointermove', e => {
+  const t = scrubAt(e), tip = pq('.p-tip');
+  const f = frameAt(t);
+  tip.innerHTML = `${f ? `<img src="${f}" alt="">` : ''}${clock(t * 1000)}`;
+  tip.style.left = (total() ? t / total() * 100 : 0) + '%';
+  if (P.drag != null) { P.drag = t; paint(); }
+});
+scrub.addEventListener('pointerup', () => { if (P.drag == null) return; const t = P.drag; P.drag = null; scrub.classList.remove('dragging'); seek(t); });
+
+/* Volume */
+const volIn = pq('.p-vol input');
+video.volume = store.get('vol') ?? 1;
+volIn.value = video.volume;
+volIn.addEventListener('input', () => { video.volume = +volIn.value; video.muted = video.volume === 0; });
+video.addEventListener('volumechange', () => {
+  volIn.value = video.muted ? 0 : video.volume;
+  player.classList.toggle('muted', video.muted || video.volume === 0);
+  store.set('vol', video.volume);
+});
+
+player.addEventListener('close', () => {
+  if (P.switching) { P.switching = false; return; } // minimize/expand, not a stop
+  player.classList.remove('mini');
+  if (!P.it) return;
+  teardown();
+  clearTimeout(P.hideT);
+  if (document.fullscreenElement) document.exitFullscreen();
+  setTimeout(route, 600); // refresh resume points once the server has the final position
+});
+
+/* ---------- Clicks ---------- */
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-play],[data-action],[data-server]');
+  if (!t) return;
+  if (t.dataset.play) { e.preventDefault(); return play(t.dataset.play, t.hasAttribute('data-start'), t.hasAttribute('data-queue') ? queue : null); }
+  if (t.dataset.server) return connect(servers[t.dataset.server], t);
+  ({
+    signin: () => signIn(t),
+    signout: signOut,
+    switch: () => { location.hash = '#/servers'; },
+    retry: route,
+    watched: () => toggleWatched(t.dataset.key),
+    'toggle-unwatched': () => setLib({ unwatched: t.getAttribute('aria-pressed') === 'true' ? '' : '1' }),
+    'close-player': () => player.close(),
+    'leave-demo': () => { location.href = location.pathname + '#/login'; },
+    slide: () => { const sc = t.closest('.row').querySelector('.scroller'); sc.scrollBy({ left: t.dataset.dir * sc.clientWidth * .8, behavior: 'smooth' }); },
+    'drop-cw': () => dropCW(t.dataset.key),
+    menu: () => {
+      if (menuFor?.opener === t) return closeMenu();
+      const r = t.getBoundingClientRect();
+      openMenu(t.dataset.key, t, r.left, r.bottom + 6);
+    },
+    profile: () => {
+      const f = $('.pin');
+      if (!t.hasAttribute('data-pin')) return switchProfile(t.dataset.uuid);
+      f.hidden = false; f.dataset.uuid = t.dataset.uuid; f.elements[0].value = ''; f.elements[0].focus();
+      gateStatus(`Enter the PIN for ${t.dataset.name}.`);
+    },
+  })[t.dataset.action]?.();
+});
+
+route();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // makes "Install Marquee" available
+</script>
+</body>
+</html>
