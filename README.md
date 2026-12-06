@@ -16,14 +16,25 @@ A standalone web client for Plex Media Server. One HTML file, no build step.
 
 ## Run it
 
-Serve the folder over `localhost` (or HTTPS) and open it in a browser:
+Run the included server (Python 3, nothing to install) and open it in a browser:
 
 ```sh
-python -m http.server 5174
+python3 server.py 5174
 ```
 
-Then go to `http://localhost:5174`, sign in with Plex and pick a server.
-To look around without a server, open `http://localhost:5174/?demo`.
+Then go to `http://localhost:5174`, or `http://<this computer's address>:5174` from another device,
+sign in with Plex and pick a server. To look around without a server, open `http://localhost:5174/?demo`.
+
+`server.py` serves the app to your network and powers the phone remote. Any static web server works
+too (`python3 -m http.server 5174`), just without the remote.
+
+### On a TV
+
+Open the address in the TV's web browser (on Samsung: the Internet app). TV browsers switch to TV mode
+by themselves: arrow keys move between items, OK opens or plays, Back goes back. In the player,
+OK plays and pauses (or skips the intro), left and right skip 10 seconds, up and down reach the buttons.
+Choose **Sign in with a code** and enter the code at plex.tv/link on your phone.
+TV mode can also be turned on from the sidebar, or with `?tv` in the address.
 
 ## What it does
 
@@ -37,6 +48,9 @@ To look around without a server, open `http://localhost:5174/?demo`.
   skip intro and credits, up next across seasons, sleep timer, preview thumbnails, mini player;
   the audio and subtitle language you pick carries over to the rest of the show
 - Now playing: what's streaming from your server
+- Remote: on a phone, open Remote in the sidebar to control Marquee on a TV or computer, or choose
+  "Play on ..." on any movie or episode (needs `server.py`)
+- Screensaver: artwork from your libraries after 5 idle minutes, when nothing is playing
 - Year in review: hours watched, top shows, movies, genres and busiest months and days, per profile
 - Installable as an app (Chrome: "Install Marquee" in the address bar)
 

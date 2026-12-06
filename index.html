@@ -371,6 +371,38 @@ a.toggle[aria-current] { background: var(--gold); color: var(--gold-ink) }
 .hbars > div { display: grid; grid-template-columns: minmax(6em, 9em) 1fr 4.5em; align-items: center; gap: 12px; margin-bottom: 10px; font-size: .9rem }
 .hbars i { display: block; height: 10px; min-width: 2px; background: var(--gold); border-radius: 0 4px 4px 0 }
 .hbars span:last-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums }
+/* TV mode: bigger, and a focus ring you can see from the sofa */
+html.tv :is(.app, #menu, #toast) { zoom: 1.2 } /* not the full-screen player and screensaver: they size to the screen */
+.tv :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px }
+.tv .card:focus-visible { outline: none }
+.tv .card .art { transition: transform .15s }
+.tv .card:focus-visible .art { outline: 3px solid var(--gold); outline-offset: 3px; transform: scale(1.04) }
+.tv :is(.c-more, .cw-x, .row-nav, .search kbd, .p-vol input) { display: none }
+/* sign-in code */
+.gate .actions { justify-content: flex-start }
+.gate .code { display: block; margin-top: 12px; font-size: 3rem; font-weight: 800; letter-spacing: .3em; color: var(--text) }
+/* Screensaver */
+#saver { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #000; color: var(--text); overflow: hidden; cursor: none }
+#saver::backdrop { background: #000 }
+#saver .bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 2s }
+#saver .bg.on { opacity: 1 }
+#saver .bg.pan { animation: drift 16s linear forwards }
+@keyframes drift { from { transform: scale(1.02) } to { transform: scale(1.12) translate(-2%, -1.5%) } }
+#saver::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(0,0,0,.7), transparent 45%), linear-gradient(180deg, rgba(0,0,0,.45), transparent 25%) }
+#saver .s-t { position: absolute; z-index: 1; left: 6vw; bottom: 9vh; width: min(38vw, 640px); font-size: 2.4rem; font-weight: 800; letter-spacing: -.02em }
+#saver .s-t img { display: block; max-width: 100%; max-height: 22vh; object-fit: contain; object-position: left bottom }
+#saver .s-clock { position: absolute; z-index: 1; top: 6vh; right: 6vw; font-size: 2.6rem; font-weight: 700; font-variant-numeric: tabular-nums }
+/* Remote */
+.rm-card { max-width: 520px; margin-top: 24px }
+.rm-art { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: var(--surface) }
+.rm-t { font-size: 1.3rem; font-weight: 800; margin-top: 16px }
+.rm-seek { width: 100%; margin-top: 18px; accent-color: var(--gold) }
+.rm-time { display: flex; justify-content: space-between; color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums }
+.rm-btns { display: flex; justify-content: center; align-items: center; gap: 28px; margin: 18px 0 }
+.rm-btns button { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: rgba(238,233,225,.1) }
+.rm-btns button svg { width: 28px; height: 28px }
+.rm-btns .rm-play { width: 84px; height: 84px; background: var(--gold); color: var(--gold-ink) }
+.rm-card .actions { justify-content: center }
 .page .tools .btn { margin: 0 }
 .more { height: 1px }
 /* Player extras: preview frames, browser-drawn subtitles, playback mode */
@@ -494,6 +526,7 @@ video::cue { background: rgba(0,0,0,.6); color: #fff; font-family: 'Schibsted Gr
 </dialog>
 <div id="toast" role="status"></div>
 <div id="menu" role="menu" hidden></div>
+<dialog id="saver" aria-label="Screensaver"><img class="bg" alt=""><img class="bg" alt=""><div class="s-t"></div><div class="s-clock"></div></dialog>
 
 <script>
 const $ = (s, el = document) => el.querySelector(s);
@@ -514,6 +547,11 @@ const store = {
 // crypto.randomUUID only exists on localhost/HTTPS; a plain http://<LAN address> page needs the fallback
 const uuid = () => crypto.randomUUID?.() ?? ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 if (!store.get('cid')) store.set('cid', uuid());
+// TV mode: on by itself in TV browsers (Samsung, LG, Fire TV...), or with ?tv / ?tv=0, or the button in the sidebar
+const tvParam = new URLSearchParams(location.search).get('tv');
+if (tvParam !== null) store.set('tv', tvParam !== '0');
+const isTV = () => store.get('tv') ?? /Tizen|Web0S|webOS|SMART-TV|SmartTV|BRAVIA|AFT[A-Z]|CrKey|HbbTV/i.test(navigator.userAgent);
+document.documentElement.classList.toggle('tv', isTV());
 
 const svg = (d, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -531,6 +569,10 @@ const ICON = {
   photo: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
   list: svg('<path d="M4 6h16M4 12h10M4 18h10"/><path d="M17 15v6l4.5-3z"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  rw: svg('<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>'),
+  ff: svg('<path d="M6 17l5-5-5-5M13 17l5-5-5-5"/>'),
+  pause: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>',
+  cast: svg('<path d="M3 8V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12a8 8 0 0 1 8 8M3 16a4 4 0 0 1 4 4"/><path d="M3 20h.01"/>'),
   chart: svg('<path d="M3 20h18M6 16v-5M11 16V6M16 16v-8M21 16v-3"/>'),
   more: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'),
   live: svg('<circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
@@ -881,6 +923,8 @@ function actions(it, hero, up) {
   else {
     if (playable(it) && it.viewOffset) btns.push(`<button class="btn ghost" data-play="${it.ratingKey}" data-start>Play from start</button>`);
     if (it.type === 'show' || it.type === 'season') btns.push(`<button class="btn ghost" data-action="shuffle" data-key="${it.ratingKey}">${ICON.shuffle}Shuffle</button>`);
+    const scr = pickScreen(), castKey = playable(it) ? it.ratingKey : up?.ratingKey;
+    if (scr && castKey) btns.push(`<button class="btn ghost" data-action="cast" data-key="${castKey}">${ICON.cast}Play on ${esc(scr.name)}</button>`);
     const seen = isWatched(it);
     btns.push(`<button class="btn ghost round" data-action="watched" data-key="${it.ratingKey}" aria-pressed="${seen}" title="${seen ? 'Mark as unwatched' : 'Mark as watched'}" aria-label="${seen ? 'Mark as unwatched' : 'Mark as watched'}">${ICON.check}</button>`);
   }
@@ -919,8 +963,10 @@ function loginView() {
     <div class="gate-box">
       <div class="brand">${ICON.mark}<span>Marquee</span></div>
       <h1>Sign in with Plex</h1>
-      <p class="lead">Marquee is a separate client for your Plex Media Server. Approve it in the Plex window that opens, then pick a server.</p>
-      <button class="btn primary" data-action="signin">Sign in with Plex</button>
+      <p class="lead">${isTV() ? 'Marquee is a separate client for your Plex Media Server. Get a code here, then enter it at plex.tv/link on your phone or computer.'
+        : 'Marquee is a separate client for your Plex Media Server. Approve it in the Plex window that opens, then pick a server. On a TV, sign in with a code instead.'}</p>
+      <div class="actions">${[`<button class="btn ${isTV() ? 'ghost' : 'primary'}" data-action="signin">Sign in with Plex</button>`,
+        `<button class="btn ${isTV() ? 'primary' : 'ghost'}" data-action="signin-code">Sign in with a code</button>`][isTV() ? 'reverse' : 'slice']().join('')}</div>
       <p class="status" id="gate-status" role="status"></p>
       <a class="alt" href="?demo#/">Look around with a sample library</a>
     </div></section>` };
@@ -1389,6 +1435,7 @@ const ROUTES = [
   [/^#\/person\/(\w+)(?:\?(.*))?$/, personView],
   [/^#\/activity$/, activityView],
   [/^#\/year(?:\/(\d{4}))?(?:\?(.*))?$/, yearView],
+  [/^#\/remote$/, remoteView],
 ];
 
 function renderRail(hash) {
@@ -1396,13 +1443,14 @@ function renderRail(hash) {
     const s = DEMO ? { name: 'Sample library' } : store.get('server');
     rail.innerHTML = `<a class="brand" href="#/">${ICON.mark}<span>Marquee</span></a>
       <label class="search">${ICON.search}<input type="search" placeholder="Search" aria-label="Search your libraries" data-search autocomplete="off"><kbd>/</kbd></label>
-      <nav><a href="#/">${ICON.home}Home</a><a href="#/playlists">${ICON.list}Playlists</a><a href="#/activity">${ICON.live}Now playing</a><a href="#/year">${ICON.chart}Year in review</a><p class="group">Libraries</p>${sections.map(x => `<a href="#/lib/${x.key}">${ICON[x.type] || ICON.movie}${esc(x.title)}</a>`).join('')}</nav>
+      <nav><a href="#/">${ICON.home}Home</a><a href="#/playlists">${ICON.list}Playlists</a><a href="#/activity">${ICON.live}Now playing</a><a href="#/year">${ICON.chart}Year in review</a>${relay && !isTV() ? `<a href="#/remote">${ICON.cast}Remote</a>` : ''}<p class="group">Libraries</p>${sections.map(x => `<a href="#/lib/${x.key}">${ICON[x.type] || ICON.movie}${esc(x.title)}</a>`).join('')}</nav>
       <div class="foot"><a class="who" href="#/profiles" title="Switch profile"><i style="background:hsl(${hash32(me()?.title || '') % 360} 30% 28%)">${face(me())}</i><span>${esc(me()?.title || 'Profiles')}</span></a>
         <span class="srv">${ICON.server}${esc(s.name)}</span>
+        <button data-action="tv-mode">${isTV() ? 'Leave TV mode' : 'TV mode'}</button>
         ${DEMO ? '<button data-action="leave-demo">Sign in with Plex</button>' : '<button data-action="switch">Switch server</button><button data-action="signout">Sign out</button>'}</div>`;
     if (!me()) tv('/user').then(u => { store.set('user', { uuid: u.uuid, title: u.title || u.username, thumb: u.thumb }); rail.innerHTML = ''; renderRail(location.hash); }).catch(() => {});
   }
-  const cur = hash.match(/^#\/lib\/\w+/)?.[0] ?? (/^#\/?$/.test(hash) ? '#/' : /^#\/playlists?\b/.test(hash) ? '#/playlists' : hash === '#/activity' ? '#/activity' : /^#\/year\b/.test(hash) ? '#/year' : null);
+  const cur = hash.match(/^#\/lib\/\w+/)?.[0] ?? (/^#\/?$/.test(hash) ? '#/' : /^#\/playlists?\b/.test(hash) ? '#/playlists' : hash === '#/activity' ? '#/activity' : /^#\/year\b/.test(hash) ? '#/year' : hash === '#/remote' ? '#/remote' : null);
   rail.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === cur));
   const input = $('[data-search]', rail), q = hash.match(/^#\/search\/(.+)$/)?.[1];
   if (document.activeElement !== input) input.value = q ? decodeURIComponent(q) : '';
@@ -1425,11 +1473,14 @@ async function route() {
     document.body.dataset.view = out.view;
     if (out.view !== 'gate') renderRail(hash);
     io?.disconnect();
+    // TV: keep focus on the same link or button when a page re-renders, else start at the first one
+    const was = main.contains(document.activeElement) && document.activeElement.outerHTML.match(/^<[^>]*?\s((?:href|data-play|data-key)="[^"]*")/)?.[1];
     main.innerHTML = out.html;
     ambient(out.art);
     window.scrollTo(0, 0);
     main.querySelectorAll('.scroller').forEach(slideState);
     out.after?.();
+    if (isTV() && !player.open && !document.activeElement?.matches('input, select')) focusEl((was && main.querySelector(`[${was}]`)) || main.querySelector(NAV));
   } catch (e) {
     if (n !== nav) return;
     const gate = document.body.dataset.view === 'gate';
@@ -1587,6 +1638,25 @@ document.addEventListener('scroll', () => closeMenu(), true);
 /* ---------- Sign in + server ---------- */
 const gateStatus = msg => { const el = $('#gate-status'); if (el) el.textContent = msg; };
 
+async function waitForPin(pin, win) {
+  for (const end = Date.now() + 10 * 60e3; Date.now() < end;) {
+    await sleep(1500);
+    const p = await tv('/pins/' + pin.id);
+    if (p.authToken) { store.set('token', p.authToken); store.set('user', null); try { win?.close(); } catch {} location.hash = '#/servers'; return true; }
+  }
+}
+// For TVs: a short code to type at plex.tv/link on another device, so nobody types a password with a remote
+async function signInCode(btn) {
+  btn.disabled = true;
+  try {
+    const pin = await tv('/pins', { method: 'POST' });
+    $('#gate-status').innerHTML = `On your phone or computer, open <b>plex.tv/link</b> and enter this code:<strong class="code">${esc(pin.code)}</strong>`;
+    if (await waitForPin(pin)) return;
+    gateStatus('The code expired. Get a new one.');
+  } catch (e) { gateStatus(e.message); }
+  btn.disabled = false;
+}
+
 async function signIn(btn) {
   const win = window.open('about:blank', 'plexauth', 'width=600,height=720'); // open now, while the click still counts
   if (!win) return gateStatus('Your browser blocked the Plex window. Allow pop-ups for this page and try again.');
@@ -1598,11 +1668,7 @@ async function signIn(btn) {
     win.location = url;
     // don't trust win.closed: some embedded browsers report a live popup as closed. Keep polling the PIN instead.
     $('#gate-status').innerHTML = `Waiting for you to approve Marquee in the Plex window. <a href="${esc(url)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:underline">Open the Plex page</a> if it didn't appear.`;
-    for (const end = Date.now() + 5 * 60e3; Date.now() < end;) {
-      await sleep(1500);
-      const p = await tv('/pins/' + pin.id);
-      if (p.authToken) { store.set('token', p.authToken); store.set('user', null); try { win.close(); } catch {} location.hash = '#/servers'; return; }
-    }
+    if (await waitForPin(pin, win)) return;
     gateStatus('Sign-in timed out. Try again.');
   } catch (e) {
     win?.close();
@@ -2026,15 +2092,27 @@ player.addEventListener('click', e => {
 });
 player.addEventListener('dblclick', e => { if (e.target === video || e.target.classList.contains('p-ui')) toggleFs(); });
 
+const BACK = e => ['GoBack', 'XF86Back', 'BrowserBack'].includes(e.key) || e.keyCode === 10009 || e.keyCode === 461; // Samsung, LG remotes
+const MEDIA = { 415: 'MediaPlay', 19: 'MediaPause', 10252: 'MediaPlayPause', 413: 'MediaStop', 417: 'MediaFastForward', 412: 'MediaRewind' };
 player.addEventListener('keydown', e => {
+  if (isTV()) {
+    // remote: Enter plays/pauses (or skips the intro), left/right seek, up/down walk the controls, Back stops
+    const onCtl = e.target.closest('button') && !e.target.matches('.p-scrub');
+    if (BACK(e) || e.key === 'Backspace') { e.preventDefault(); return pq('.p-panel').hidden ? player.close() : togglePanel(false); }
+    if (e.key === 'Enter' && !onCtl) { e.preventDefault(); P.skip ? skipIntro() : togglePlay(); return showUI(); }
+    if (e.key === 'ArrowDown' && e.target.matches('.p-scrub')) { e.preventDefault(); pq('[data-p=toggle]').focus(); return showUI(); }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || (onCtl && /^Arrow(Left|Right)$/.test(e.key))) { e.preventDefault(); moveFocus(e.key, player); return showUI(); }
+  }
   if (e.target.matches('input[type=range]') && /^Arrow/.test(e.key)) return;
   if (e.key === ' ' && e.target.closest('button')) return;
   const keys = {
     ' ': togglePlay, k: togglePlay, ArrowLeft: () => seek(pos() - 10), ArrowRight: () => seek(pos() + 10), j: () => seek(pos() - 10), l: () => seek(pos() + 10),
     ArrowUp: () => setVol(.1), ArrowDown: () => setVol(-.1), f: toggleFs, m: () => { video.muted = !video.muted; }, s: skipIntro,
     g: () => shiftSubs(-0.1), h: () => shiftSubs(0.1),
+    MediaPlayPause: togglePlay, MediaPlay: () => video.play().catch(() => {}), MediaPause: () => video.pause(), MediaStop: () => player.close(),
+    MediaFastForward: () => seek(pos() + 30), MediaRewind: () => seek(pos() - 10), MediaTrackNext: () => P.next && playNext(),
   };
-  const fn = keys[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+  const fn = keys[MEDIA[e.keyCode] || (e.key.length === 1 ? e.key.toLowerCase() : e.key)];
   if (fn) { e.preventDefault(); fn(); showUI(); }
 });
 // Esc closes the menu first, then minimizes; stopping is the ✕ button
@@ -2076,6 +2154,186 @@ player.addEventListener('close', () => {
   setTimeout(route, 600); // refresh resume points once the server has the final position
 });
 
+/* ---------- TV mode: the remote's arrow keys move focus between links and buttons, Back goes back ---------- */
+const NAV = 'a[href], button:not([disabled]), input:not([type=range]), select, [tabindex="0"]';
+function focusEl(el) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: el.closest('main') ? 'center' : 'nearest', inline: 'nearest', behavior: 'smooth' });
+}
+// the nearest focusable thing in the arrow's direction; things in the same row or column win over things off to the side
+function moveFocus(key, root = document) {
+  const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
+  const cur = root.contains(document.activeElement) && document.activeElement !== root && document.activeElement !== document.body ? document.activeElement : null;
+  const els = [...root.querySelectorAll(NAV)].filter(el => el !== cur && !el.closest('[hidden], dialog:not([open])') && el.getClientRects().length
+    && (root !== document || !el.closest('#saver, #menu') && !(player.open && !player.classList.contains('mini') && player.contains(el))));
+  if (!cur) return focusEl(els.find(el => el.closest('main, dialog') && el.getBoundingClientRect().top >= 0) || els[0]);
+  const a = cur.getBoundingClientRect(), ca = [a.left + a.width / 2, a.top + a.height / 2];
+  let best, bestD = Infinity;
+  for (const el of els) {
+    if (cur.contains(el) || el.contains(cur)) continue;
+    const b = el.getBoundingClientRect(), cb = [b.left + b.width / 2, b.top + b.height / 2];
+    const gap = dx > 0 ? b.left - a.right : dx < 0 ? a.left - b.right : dy > 0 ? b.top - a.bottom : a.top - b.bottom;
+    if (gap < -4) continue; // not wholly ahead of us
+    const across = Math.abs(dx ? cb[1] - ca[1] : cb[0] - ca[0]);
+    const overlap = dx ? Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) : Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const d = Math.max(0, gap) + Math.max(0, -overlap) * 2 + across * .1; // sideways distance between edges, centres only break ties
+    if (d < bestD) { bestD = d; best = el; }
+  }
+  focusEl(best);
+}
+document.addEventListener('keydown', e => {
+  if (e.defaultPrevented || !isTV() || (player.open && !player.classList.contains('mini'))) return; // the full player has its own keys
+  const t = e.target;
+  if (BACK(e) || (e.key === 'Backspace' && !t.matches('input, textarea'))) {
+    e.preventDefault();
+    if (!menuEl.hidden) return closeMenu(true);
+    if (player.open) return player.close();
+    if (location.hash && location.hash !== '#/') history.back();
+    return;
+  }
+  if (!/^Arrow/.test(e.key)) return;
+  // inside a text field, left/right move the caret until it reaches the end
+  if (t.matches('input') && (e.key === 'ArrowLeft' && t.selectionStart > 0 || e.key === 'ArrowRight' && t.selectionEnd < t.value.length)) return;
+  e.preventDefault();
+  moveFocus(e.key, menuEl.hidden ? document : menuEl);
+});
+
+/* ---------- Screensaver: artwork from your libraries after 5 idle minutes, unless something is playing ---------- */
+const saver = $('#saver');
+const SAVER_MS = (+new URLSearchParams(location.search).get('saver') || 300) * 1000; // ?saver=10 shows it after 10 seconds
+let idleT, saverT, saverPool = [], saverI = 0;
+const idle = () => { clearTimeout(idleT); idleT = setTimeout(startSaver, SAVER_MS); };
+async function startSaver() {
+  if (saver.open || document.body.dataset.view === 'gate' || !sections || (player.open && !video.paused)) return idle();
+  if (!saverPool.length) {
+    const libs = sections.filter(x => x.type === 'movie' || x.type === 'show');
+    saverPool = (await Promise.all(libs.map(l => pms(`/library/sections/${l.key}/all?sort=random&X-Plex-Container-Size=40`).then(r => r.Metadata || [], () => []))))
+      .flat().filter(m => m.art).sort(() => Math.random() - .5);
+    if (!saverPool.length || saver.open) return idle();
+  }
+  saver.showModal();
+  slide();
+}
+function slide() {
+  const it = saverPool[saverI++ % saverPool.length], [a, b] = saver.querySelectorAll('.bg'), next = a.classList.contains('on') ? b : a, prev = next === a ? b : a;
+  next.onload = () => {
+    if (!saver.open) return;
+    prev.classList.remove('on'); // fades out while still drifting
+    next.classList.remove('pan'); void next.offsetWidth; next.classList.add('on', 'pan');
+    const logo = logoOf(it);
+    saver.querySelector('.s-t').innerHTML = logo ? `<img src="${logoImg(logo)}" alt="${esc(it.title)}" onerror="this.replaceWith(this.alt)">` : esc(it.title);
+  };
+  next.src = img(it.art, 1920, 1080);
+  saver.querySelector('.s-clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  saverT = setTimeout(slide, 12000);
+}
+saver.addEventListener('close', () => { clearTimeout(saverT); saver.querySelectorAll('.bg').forEach(i => i.classList.remove('on', 'pan')); idle(); });
+// any key, click or movement wakes it, and that first key doesn't also do something on the page
+['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'].forEach(type => window.addEventListener(type, e => {
+  if (saver.open && !(type === 'pointermove' && !e.movementX && !e.movementY)) { e.preventDefault(); e.stopImmediatePropagation(); saver.close(); }
+  idle();
+}, { capture: true, passive: false }));
+idle();
+
+/* ---------- Remote: when Marquee runs from server.py, a phone can control it on the TV or a computer ---------- */
+// Phones (touch screens) are remotes; everything else is a screen that can be controlled.
+const isRemote = matchMedia('(pointer: coarse)').matches && !isTV();
+const devName = () => { const ua = navigator.userAgent;
+  return isTV() ? 'TV' : `${/Edg\//.test(ua) ? 'Edge' : /Firefox/.test(ua) ? 'Firefox' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'Browser'} on ${/Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'this device'}`; };
+let relay = false, screens = [];
+const pickScreen = () => screens.find(p => p.id === store.get('remote')) || screens[0];
+const jpost = (path, body) => fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function refreshScreens() {
+  try { screens = (await (await fetch('/remote/players', { cache: 'no-store' })).json()).filter(p => p.id !== store.get('cid')); } catch { screens = []; }
+}
+async function rmSend(cmd, arg, id = $('#rm')?.dataset.id || pickScreen()?.id) {
+  const ok = id && await jpost('/remote/cmd', { id, cmd, arg }).then(r => r.ok, () => false);
+  if (!ok) toast("That screen isn't answering. Check that Marquee is still open on it.");
+  else setTimeout(pollRemote, 400);
+  return ok;
+}
+const sendState = () => relay && !isRemote && jpost('/remote/state', { id: store.get('cid'), state: P.it && player.open ? {
+  key: P.it.ratingKey, title: names(P.it)[0], sub: pq('.ps').textContent, thumb: P.it.type === 'episode' ? P.it.thumb : artOf(P.it) || P.it.thumb,
+  pos: pos(), dur: total(), paused: video.paused, skip: P.skip?.type || null, next: !!P.next,
+} : null }).catch(() => {});
+async function remoteCmd({ cmd, arg }) {
+  if (cmd === 'play' && /^\w+$/.test(arg?.key || '')) {
+    try { cache.set(arg.key, (await pms(`/library/metadata/${arg.key}`)).Metadata[0]); } catch { return; }
+    if (saver.open) saver.close();
+    return play(arg.key, !!arg.start);
+  }
+  if (!P.it) return;
+  ({ toggle: togglePlay, back10: () => seek(pos() - 10), fwd30: () => seek(pos() + 30), seek: () => Number.isFinite(+arg) && seek(+arg),
+     skip: skipIntro, next: () => P.next && playNext(), stop: () => player.close() })[cmd]?.();
+  if (cmd !== 'stop') { showUI(); setTimeout(sendState, 300); }
+}
+fetch('/remote/players', { cache: 'no-store' }).then(r => r.ok && /json/.test(r.headers.get('content-type'))).catch(() => false).then(async ok => {
+  if (!ok) return;
+  relay = true;
+  await refreshScreens();
+  setInterval(refreshScreens, 15000);
+  if (rail.firstChild) { rail.innerHTML = ''; renderRail(location.hash); }
+  if (/^#\/item\//.test(location.hash) && screens.length) route(); // show "Play on ..."
+  if (isRemote) return;
+  const es = new EventSource(`/remote/events?id=${encodeURIComponent(store.get('cid'))}&name=${encodeURIComponent(devName())}`);
+  es.onmessage = e => { try { remoteCmd(JSON.parse(e.data)); } catch {} };
+  ['play', 'pause', 'seeked', 'loadedmetadata'].forEach(t => video.addEventListener(t, sendState));
+  player.addEventListener('close', () => setTimeout(sendState, 100));
+  setInterval(() => P.it && !video.paused && sendState(), 5000);
+});
+
+async function remoteView() {
+  return { view: 'lib', art: null, after: pollRemote,
+    html: `<div class="page"><header class="page-head"><div><h1>Remote</h1><p class="muted" id="rm-sub">Looking for screens.</p></div><nav class="tools" id="rm-devs" aria-label="Screens"></nav></header><div id="rm"></div></div>` };
+}
+let rmT, rmBase;
+async function pollRemote() {
+  clearTimeout(rmT);
+  if (!$('#rm')) return;
+  await refreshScreens();
+  const box = $('#rm');
+  if (!box) return;
+  const target = pickScreen(), s = target?.state;
+  $('#rm-sub').textContent = !relay ? 'The remote needs Marquee to run from server.py. See the README.'
+    : target ? `Controlling ${target.name}.` : 'Open Marquee on your TV or computer, on this same network, and it shows up here.';
+  $('#rm-devs').innerHTML = screens.length > 1 ? screens.map(p => `<button class="toggle" data-action="rm-pick" data-id="${esc(p.id)}" aria-pressed="${p === target}">${esc(p.name)}</button>`).join('') : '';
+  box.dataset.id = target?.id || '';
+  if (!s) {
+    box.dataset.key = '';
+    box.innerHTML = target ? `<p class="muted" style="margin-top:24px">Nothing is playing on ${esc(target.name)}. Open a movie or episode here and choose <b>Play on ${esc(target.name)}</b>.</p>` : '';
+  } else {
+    if (box.dataset.key !== s.key) {
+      box.dataset.key = s.key;
+      box.innerHTML = `<article class="rm-card"><img class="rm-art" src="${img(s.thumb, 640, 360)}" alt=""><div class="rm-t">${esc(s.title)}</div><div class="muted">${esc(s.sub)}</div>
+        <input type="range" class="rm-seek" min="0" step="1" aria-label="Position"><div class="rm-time"><span></span><span></span></div>
+        <div class="rm-btns"><button data-action="rm" data-cmd="back10" aria-label="Back 10 seconds" title="Back 10 seconds">${ICON.rw}</button>
+          <button class="rm-play" data-action="rm" data-cmd="toggle"></button>
+          <button data-action="rm" data-cmd="fwd30" aria-label="Forward 30 seconds" title="Forward 30 seconds">${ICON.ff}</button></div>
+        <div class="actions"><button class="btn ghost" data-action="rm" data-cmd="skip"></button><button class="btn ghost" data-action="rm" data-cmd="next">Next episode</button>
+          <button class="btn ghost" data-action="rm" data-cmd="stop">Stop</button></div></article>`;
+    }
+    if (rmBase?.pos !== s.pos || rmBase?.paused !== s.paused) rmBase = { pos: s.pos, paused: s.paused, t: performance.now() };
+    const sk = box.querySelector('[data-cmd=skip]');
+    sk.hidden = !s.skip; sk.textContent = s.skip === 'credits' ? 'Skip credits' : 'Skip intro';
+    box.querySelector('[data-cmd=next]').hidden = !s.next;
+    const pp = box.querySelector('.rm-play');
+    pp.innerHTML = s.paused ? ICON.play : ICON.pause; pp.setAttribute('aria-label', s.paused ? 'Play' : 'Pause');
+    tickRemote(s);
+  }
+  rmT = setTimeout(pollRemote, 1000);
+}
+// between updates from the screen, the position keeps counting here
+function tickRemote(s) {
+  const at = Math.min(s.dur, rmBase.pos + (rmBase.paused ? 0 : (performance.now() - rmBase.t) / 1000)), bar = $(".rm-seek");
+  if (!bar) return;
+  bar.max = s.dur;
+  if (document.activeElement !== bar) bar.value = at;
+  const [a, b] = $('.rm-time').children;
+  a.textContent = clock(at * 1000); b.textContent = `-${clock((s.dur - at) * 1000)}`;
+}
+document.addEventListener('change', e => { if (e.target.matches('.rm-seek')) { rmSend('seek', +e.target.value); e.target.blur(); } });
+
 /* ---------- Clicks ---------- */
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-play],[data-action],[data-server]');
@@ -2084,6 +2342,11 @@ document.addEventListener('click', e => {
   if (t.dataset.server) return connect(servers[t.dataset.server], t);
   ({
     signin: () => signIn(t),
+    'signin-code': () => signInCode(t),
+    'tv-mode': () => { store.set('tv', !isTV()); location.reload(); },
+    cast: async () => { const scr = pickScreen(); if (scr && await rmSend('play', { key: t.dataset.key }, scr.id)) { toast(`Playing on ${scr.name}`); location.hash = '#/remote'; } },
+    rm: () => rmSend(t.dataset.cmd),
+    'rm-pick': () => { store.set('remote', t.dataset.id); pollRemote(); },
     signout: signOut,
     switch: () => { location.hash = '#/servers'; },
     retry: route,
