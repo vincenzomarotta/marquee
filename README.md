@@ -54,7 +54,10 @@ TV mode can also be turned on from the sidebar, or with `?tv` in the address.
   "Play on ..." on any movie or episode (needs `server.py`)
 - Screensaver: artwork from your libraries after 5 idle minutes, when nothing is playing
 - Year in review: hours watched, top shows, movies, genres and busiest months and days, per profile
-- Installable as an app (Chrome: "Install Marquee" in the address bar)
+- Home screen and app window: browsers only offer to install a site served over HTTPS or opened on the
+  same machine (`localhost`). At a plain `http://<address>:5174`, add it to the home screen instead:
+  Android Chrome: ⋮ menu → "Add to Home screen"; iPhone Safari: Share → "Add to Home Screen";
+  desktop Chrome: ⋮ menu → "Cast, save and share" → "Install page as app"
 
 ## Notes
 
