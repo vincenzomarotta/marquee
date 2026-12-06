@@ -222,7 +222,10 @@ h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; padding: 0 var
 #player::backdrop { background: #000 }
 #player[open] { display: block; overflow: hidden }
 #player:not(.ui) { cursor: none }
-#player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000 }
+#player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: transparent }
+/* ambient glow: a tiny copy of the picture, blurred huge, lighting the black bars around the video */
+.p-glow { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(1.15); filter: blur(60px) saturate(1.6); opacity: .5; pointer-events: none }
+#player.noglow .p-glow, #player.mini .p-glow { display: none }
 .p-ui {
   position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none;
   background: linear-gradient(rgba(0,0,0,.7), transparent 24%, transparent 58%, rgba(0,0,0,.85));
@@ -318,7 +321,23 @@ h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: -.01em; padding: 0 var
 #menu { position: fixed; z-index: 35; width: 250px; padding: 6px; border-radius: 12px; background: #20252c; border: 1px solid var(--line); box-shadow: 0 20px 50px rgba(0,0,0,.55); animation: rise .15s both }
 #menu .mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border-radius: 8px; text-align: left; font-weight: 500 }
 #menu .mi:hover, #menu .mi:focus-visible { background: rgba(238,233,225,.09); outline: none }
-#menu hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px }
+#menu hr, .p-panel .p-sep { border: 0; border-top: 1px solid var(--line); margin: 6px 4px }
+#menu .mi[aria-checked=true]::after { content: ''; flex: none; width: 6px; height: 11px; margin: -3px 4px 0 auto; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(45deg) }
+/* Keyboard shortcuts */
+#keys { margin: auto; overflow: auto; border: 0; border-radius: 16px; padding: 28px 32px 24px; width: min(760px, 92vw); max-height: 86vh; background: #20252c; color: var(--text); box-shadow: 0 30px 80px rgba(0,0,0,.6) }
+#keys::backdrop { background: rgba(0,0,0,.55) }
+#keys h2 { padding: 0; font-size: 1.4rem; margin-bottom: 18px }
+#keys .kcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 8px 44px }
+#keys h3 { font-size: .85rem; color: var(--muted); margin: 6px 0 4px }
+#keys dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--line) }
+#keys dd { margin: 0; color: var(--muted); text-align: right }
+#keys kbd { font: inherit; font-size: .82rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(238,233,225,.22); white-space: nowrap }
+#keys .btn { margin-top: 20px }
+/* home banner trailer, in the same spot and shape as the artwork */
+.ht { position: absolute; top: 0; right: 0; width: min(1240px, 74vw); height: min(78vh, 780px); object-fit: cover; opacity: 0; transition: opacity 1.2s ease;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 38%), linear-gradient(180deg, #000 50%, transparent); -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(90deg, transparent, #000 38%), linear-gradient(180deg, #000 50%, transparent); mask-composite: intersect }
+.ht.in { opacity: 1 }
 #menu small { display: block; padding: 6px 12px 4px; color: var(--muted); font-size: .8rem }
 #menu form { display: flex; gap: 6px; padding: 4px }
 #menu input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: rgba(238,233,225,.07); color: var(--text); font: inherit }
@@ -469,6 +488,7 @@ video::cue { background: rgba(0,0,0,.6); color: #fff; font-family: 'Schibsted Gr
   <main id="main" tabindex="-1"></main>
 </div>
 <dialog id="player" aria-label="Video player">
+  <canvas class="p-glow" width="32" height="18" aria-hidden="true"></canvas>
   <video playsinline></video>
   <div class="p-spin" aria-hidden="true"></div>
   <div class="p-flash" aria-hidden="true"></div>
@@ -502,6 +522,7 @@ video::cue { background: rgba(0,0,0,.6); color: #fff; font-family: 'Schibsted Gr
         </div>
         <div class="p-right">
           <span class="p-ends"></span>
+          <button class="pbtn" data-p="pip" aria-label="Picture-in-picture (P)"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><rect x="12" y="11.5" width="6.5" height="5" rx="1" fill="currentColor" stroke="none"/></svg></button>
           <button class="pbtn" data-p="panel" aria-label="Audio, subtitles, quality, speed and sleep timer" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12.5h3.5M13.5 12.5H17M7 15.5h6.5"/></svg></button>
           <button class="pbtn" data-p="fs" aria-label="Full screen (F)">
             <svg class="i-enter" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
@@ -526,6 +547,7 @@ video::cue { background: rgba(0,0,0,.6); color: #fff; font-family: 'Schibsted Gr
 </dialog>
 <div id="toast" role="status"></div>
 <div id="menu" role="menu" hidden></div>
+<dialog id="keys" aria-labelledby="keys-h"></dialog>
 <dialog id="saver" aria-label="Screensaver"><img class="bg" alt=""><img class="bg" alt=""><div class="s-t"></div><div class="s-clock"></div></dialog>
 
 <script>
@@ -569,6 +591,8 @@ const ICON = {
   photo: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
   list: svg('<path d="M4 6h16M4 12h10M4 18h10"/><path d="M17 15v6l4.5-3z"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  sound: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'),
+  muted: svg('<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>'),
   refresh: svg('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 3.5v5h-5"/>'),
   rw: svg('<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>'),
   ff: svg('<path d="M6 17l5-5-5-5M13 17l5-5-5-5"/>'),
@@ -655,7 +679,7 @@ const demo = (() => {
   const add = it => { items[it.ratingKey] = it; label[it.thumb] = it.title; return it; };
 
   const movies = M.map(([title, summary, g, tagline], i) => add({
-    ratingKey: `m${i}`, type: 'movie', title, summary, tagline, year: 2012 + (i * 5) % 12, duration: (86 + i * 5) * 60000,
+    ratingKey: `m${i}`, type: 'movie', librarySectionID: '1', title, summary, tagline, year: 2012 + (i * 5) % 12, duration: (86 + i * 5) * 60000,
     contentRating: ['PG-13', 'R', 'PG', '12'][i % 4], audienceRating: 6 + (i * 7 % 30) / 10, Genre: [{ tag: g }],
     Role: cast(i), ...credits(i), Media: media(i), addedAt: now - i * 259200, thumb: `/t/m${i}`, art: `/a/m${i}`,
     ...(i % 3 === 0 && { viewCount: 1 }), ...(i % 4 === 1 && { viewOffset: (18 + i * 3) * 60000 }),
@@ -703,7 +727,7 @@ const demo = (() => {
   const COLL = [
     ['c0', 'Coastal stories', 'Harbours, ferries and cold water.', ['m2', 'm6', 'm4', 'm11']],
     ['c1', 'After midnight', 'Night shifts, diners and radio static.', ['m1', 'm9', 'm7']],
-  ].map(([rk, title, summary, keys]) => { const c = add({ ratingKey: rk, type: 'collection', subtype: 'movie', title, summary, childCount: keys.length, thumb: `/t/${rk}`, art: items[keys[0]].art }); kids[rk] = keys.map(k => items[k]); return c; });
+  ].map(([rk, title, summary, keys]) => { keys.forEach(k => (items[k].Collection ||= []).push({ id: rk, tag: title })); const c = add({ ratingKey: rk, type: 'collection', subtype: 'movie', title, summary, childCount: keys.length, thumb: `/t/${rk}`, art: items[keys[0]].art }); kids[rk] = keys.map(k => items[k]); return c; });
   const PL = [['p0', 'Weekend marathon', ['m1', 's0n1e3', 's0n1e4', 'm7', 'm10']], ['p1', 'Short and sweet', ['m3', 'm5']]].map(([rk, title, keys]) => {
     kids[rk] = keys.map(k => items[k]);
     label[`/t/${rk}`] = title;
@@ -756,10 +780,11 @@ const demo = (() => {
         if (q.get('genre')) list = list.filter(x => x.Genre.some(g => slug(g.tag) === q.get('genre')));
         if (q.get('decade')) list = list.filter(x => Math.floor(x.year / 10) * 10 === +q.get('decade'));
         if (q.get('resolution')) list = list.filter(x => x.Media?.[0]?.videoResolution === q.get('resolution'));
+        if (q.get('collection')) list = list.filter(x => x.Collection?.some(c => c.id === q.get('collection')));
         for (const [k, f] of [['actor', 'Role'], ['director', 'Director'], ['writer', 'Writer']]) if (q.get(k)) list = list.filter(x => x[f]?.some(p => p.id === q.get(k)));
         const [f, dir] = (q.get('sort') || 'titleSort').split(':');
         if (f === 'random') list.sort(() => Math.random() - .5);
-        else list.sort(cmp(f === 'titleSort' ? 'title' : f, dir === 'desc'));
+        else list.sort(cmp(f === 'titleSort' ? 'title' : f === 'originallyAvailableAt' ? 'year' : f, dir === 'desc'));
         const start = +(q.get('X-Plex-Container-Start') || 0), size = +(q.get('X-Plex-Container-Size') || list.length);
         return { librarySectionTitle: m[1] === '1' ? 'Movies' : 'TV Shows', totalSize: list.length, size: Math.min(size, list.length - start), Metadata: list.slice(start, start + size) };
       }
@@ -1007,7 +1032,7 @@ async function homeView() {
     return libs.length === 1 ? `#/lib/${libs[0].key}?sort=addedAt:desc` : '';
   };
   return {
-    view: 'home', art: artOf(first),
+    view: 'home', art: artOf(first), after: () => heroTrailer(first),
     html: `<div id="home"><section class="hero" id="hero" data-key="${first.ratingKey}">${heroHtml(first)}</section>
       ${hubs.map(h => { const cw = /continue|ondeck|inprogress/i.test(h.hubIdentifier); return row(h.title, h.Metadata, cw, seeAll(h), cw); }).join('')}</div>`,
   };
@@ -1485,6 +1510,7 @@ async function route() {
     document.body.dataset.view = out.view;
     if (out.view !== 'gate') renderRail(hash);
     io?.disconnect();
+    stopHeroTrailer();
     // TV: keep focus on the same link or button when a page re-renders, else start at the first one
     const was = main.contains(document.activeElement) && document.activeElement.outerHTML.match(/^<[^>]*?\s((?:href|data-play|data-key)="[^"]*")/)?.[1];
     main.innerHTML = out.html;
@@ -1563,7 +1589,12 @@ function openMenu(key, opener, x, y) {
   closeMenu();
   menuFor = { key, opener };
   const drop = !!opener.closest('.cbox[data-drop]');
+  const scr = playable(it) && pickScreen();
   menuEl.innerHTML = [
+    playable(it) && mi('play', it.viewOffset ? 'Resume' : 'Play'),
+    scr && mi('cast', `Play on ${scr.name}`),
+    mi('tab', 'Open in new tab'),
+    '<hr>',
     mi('watched', isWatched(it) ? 'Mark as unwatched' : 'Mark as watched'),
     it.type === 'episode' && mi('go', 'Go to show', ` data-href="#/item/${it.grandparentRatingKey}"`) + mi('go', 'Go to season', ` data-href="#/item/${it.parentRatingKey}"`),
     it.type === 'season' && mi('go', 'Go to show', ` data-href="#/item/${it.parentRatingKey}"`),
@@ -1572,6 +1603,7 @@ function openMenu(key, opener, x, y) {
     drop && '<hr>' + mi('drop', 'Remove from Continue watching'),
   ].filter(Boolean).join('');
   opener.setAttribute?.('aria-expanded', 'true');
+  if (menuEl.parentNode !== document.body) document.body.append(menuEl);
   menuEl.hidden = false;
   place(x, y);
   menuEl.querySelector('.mi').focus();
@@ -1609,8 +1641,12 @@ async function showLists() {
 }
 
 async function menuAction(m, el) {
+  if (el.dataset.i) { const fn = ctxFns[+el.dataset.i]; closeMenu(); return fn?.(); }
   const { key } = menuFor || {};
   if (!key) return;
+  if (m === 'play') { closeMenu(); return play(key); }
+  if (m === 'cast') { closeMenu(); const scr = pickScreen(); if (scr && await rmSend('play', { key }, scr.id)) toast(`Playing on ${scr.name}`); return; }
+  if (m === 'tab') { const href = menuFor.opener.closest?.('.cbox')?.querySelector('a[href]')?.href || `#/item/${key}`; closeMenu(); return void window.open(href, '_blank', 'noopener'); }
   if (m === 'lists') return showLists();
   if (m === 'go') { closeMenu(); location.hash = el.dataset.href; return; }
   closeMenu();
@@ -1636,13 +1672,7 @@ menuEl.addEventListener('keydown', e => {
   items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
 });
 document.addEventListener('pointerdown', e => { if (!menuEl.hidden && !menuEl.contains(e.target) && !e.target.closest('[data-action=menu]')) closeMenu(); });
-document.addEventListener('contextmenu', e => {
-  const box = e.target.closest('.cbox');
-  const btn = box?.querySelector('[data-action=menu]');
-  if (!btn) return;
-  e.preventDefault();
-  openMenu(btn.dataset.key, btn, e.clientX, e.clientY);
-});
+
 window.addEventListener('hashchange', () => closeMenu());
 window.addEventListener('resize', () => closeMenu());
 document.addEventListener('scroll', () => closeMenu(), true);
@@ -1754,6 +1784,7 @@ async function play(rk, fromStart, q = null) {
   try { it = (await pms(`/library/metadata/${rk}?includeMarkers=1`)).Metadata[0]; } catch {} // full metadata: streams + intro markers
   await applyTracks(it);
   if (P.it) teardown();
+  stopHeroTrailer();
   P.it = it; P.next = null; P.nextShown = false; P.noDirect = false; P.queue = q;
   const [t] = names(it);
   pq('.pt').textContent = t;
@@ -1768,6 +1799,14 @@ async function play(rk, fromStart, q = null) {
   load(fromStart ? 0 : (it.viewOffset || 0) / 1000);
   loadSubs(); loadBif();
   if (q) P.next = q[q.findIndex(x => x.ratingKey === it.ratingKey) + 1] || null; // playlist: the next item, whatever it is
+  else if (it.type === 'movie' && it.Collection?.length && it.librarySectionID) {
+    // a movie in a collection leads into the next one by release date (the next Harry Potter after this one)
+    Promise.all(it.Collection.map(c => pms(`/library/sections/${it.librarySectionID}/all?collection=${c.id}&sort=originallyAvailableAt`).then(r => r.Metadata || [], () => [])))
+      .then(lists => {
+        if (P.it !== it) return;
+        for (const l of lists) { const i = l.findIndex(m => m.ratingKey === it.ratingKey); if (i >= 0 && l[i + 1]) return void (P.next = l[i + 1]); }
+      });
+  }
   else if (it.type === 'episode' && it.grandparentRatingKey) {
     // every episode of the show in order, so the last episode of a season leads into the next season
     pms(`/library/metadata/${it.grandparentRatingKey}/allLeaves`).then(c => {
@@ -1805,7 +1844,7 @@ async function load(from) {
     const q = new URLSearchParams({
       path: `/library/metadata/${P.it.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'hls', fastSeek: 1,
       directPlay: 0, directStream: 1, directStreamAudio: 1, videoQuality: 100, maxVideoBitrate: P.bitrate, ...(res && { videoResolution: res }),
-      subtitles: textSub(selSub()) ? 'none' : 'burn', subtitleSize: 100, audioBoost: 100, location: 'lan', session: P.session, offset: P.start,
+      subtitles: textSub(selSub()) ? 'none' : 'burn', subtitleSize: subStyle().size, audioBoost: 100, location: 'lan', session: P.session, offset: P.start,
       'X-Plex-Session-Identifier': P.session,
       'X-Plex-Client-Profile-Extra': 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac,mp3)',
       ...hdr,
@@ -2005,6 +2044,9 @@ function renderPanel() {
       textSub(selSub()) ? `<div class="sync" role="group" aria-label="Subtitle timing (G and H keys)"><button data-p="subsync" data-d="-0.25" aria-label="Subtitles earlier">−</button>
         <span>${P.subShift > 0 ? '+' : ''}${(P.subShift || 0).toFixed(2)} s</span><button data-p="subsync" data-d="0.25" aria-label="Subtitles later">+</button></div></section>`
       : selSub() ? '<p class="p-mode">Built into the picture by the server.<br>Timing can only be changed for subtitle files.</p></section>' : '</section>') +
+    (subs.length ? col('Subtitle style', [...SUB_SIZES.map(([v, l]) => [l, `data-p="substyle" data-k="size" data-v="${v}"`, subStyle().size === v]),
+      ...SUB_LOOKS.map(([v, l]) => [l, `data-p="substyle" data-k="look" data-v="${v}"`, subStyle().look === v])]).replace(/(<button[^>]*data-k="look")/, '<hr class="p-sep">$1') : '') +
+    col('Picture', [['Ambient glow', 'data-p="glow"', glowOn()], ...(document.pictureInPictureEnabled ? [['Picture-in-picture', 'data-p="pip"', !!document.pictureInPictureElement]] : [])]) +
     col('Quality', QUALITY.map(([b, l]) => [l, `data-p="quality" data-b="${b}"`, b === P.bitrate])).replace(/<\/section>$/,
       `<p class="p-mode">${DEMO ? 'Sample stream' : P.direct ? 'Playing the original file' : 'Converted by your server'}</p></section>`) +
     col('Speed', [.5, .75, 1, 1.25, 1.5, 2].map(r => [r === 1 ? 'Normal' : `${r}×`, `data-p="speed" data-r="${r}"`, r === video.defaultPlaybackRate])) +
@@ -2099,6 +2141,9 @@ player.addEventListener('click', e => {
     sleep: () => { const m = t.dataset.m; P.sleepSel = m; P.sleep = m === 'end' ? 'end' : m ? Date.now() + m * 60000 : null; if (m === 'end') { clearInterval(P.countT); pq('.p-next').hidden = true; } renderPanel(); },
     'next-cancel': () => { clearInterval(P.countT); pq('.p-next').hidden = true; },
     stream: () => pickStream(t.dataset.kind, t.dataset.id),
+    pip: togglePip,
+    glow: () => { store.set('glow', !glowOn()); player.classList.toggle('noglow', !glowOn()); renderPanel(); },
+    substyle: () => setSubStyle(t.dataset.k, t.dataset.k === 'size' ? +t.dataset.v : t.dataset.v),
     quality: () => { P.bitrate = +t.dataset.b; store.set('bitrate', P.bitrate); renderPanel(); if (DEMO) toast('The sample clip has one quality. On your server this changes the stream.'); else load(pos()); },
   })[t.dataset.p]?.();
 });
@@ -2107,6 +2152,7 @@ player.addEventListener('dblclick', e => { if (e.target === video || e.target.cl
 const BACK = e => ['GoBack', 'XF86Back', 'BrowserBack'].includes(e.key) || e.keyCode === 10009 || e.keyCode === 461; // Samsung, LG remotes
 const MEDIA = { 415: 'MediaPlay', 19: 'MediaPause', 10252: 'MediaPlayPause', 413: 'MediaStop', 417: 'MediaFastForward', 412: 'MediaRewind' };
 player.addEventListener('keydown', e => {
+  if (menuEl.contains(e.target)) return; // the right-click menu has its own keys
   if (isTV()) {
     // remote: Enter plays/pauses (or skips the intro), left/right seek, up/down walk the controls, Back stops
     const onCtl = e.target.closest('button') && !e.target.matches('.p-scrub');
@@ -2120,7 +2166,7 @@ player.addEventListener('keydown', e => {
   const keys = {
     ' ': togglePlay, k: togglePlay, ArrowLeft: () => seek(pos() - 10), ArrowRight: () => seek(pos() + 10), j: () => seek(pos() - 10), l: () => seek(pos() + 10),
     ArrowUp: () => setVol(.1), ArrowDown: () => setVol(-.1), f: toggleFs, m: () => { video.muted = !video.muted; }, s: skipIntro,
-    g: () => shiftSubs(-0.1), h: () => shiftSubs(0.1),
+    g: () => shiftSubs(-0.1), h: () => shiftSubs(0.1), p: togglePip,
     MediaPlayPause: togglePlay, MediaPlay: () => video.play().catch(() => {}), MediaPause: () => video.pause(), MediaStop: () => player.close(),
     MediaFastForward: () => seek(pos() + 30), MediaRewind: () => seek(pos() - 10), MediaTrackNext: () => P.next && playNext(),
   };
@@ -2158,6 +2204,8 @@ video.addEventListener('volumechange', () => {
 player.addEventListener('close', () => {
   if (P.switching) { P.switching = false; return; } // minimize/expand, not a stop
   player.classList.remove('mini');
+  closeMenu();
+  if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   P.sleep = P.sleepSel = null;
   if (!P.it) return;
   teardown();
@@ -2165,6 +2213,182 @@ player.addEventListener('close', () => {
   if (document.fullscreenElement) document.exitFullscreen();
   setTimeout(route, 600); // refresh resume points once the server has the final position
 });
+
+// Right-click anywhere opens Marquee's own menu for what's under the pointer. Text fields, selected text
+// and Shift+right-click keep the browser's menu (copy, paste, inspect).
+let ctxFns = [];
+function openCtx(items, x, y) {
+  closeMenu();
+  const host = player.open && !player.classList.contains('mini') ? player : document.body; // inside the full player it must sit in the player's layer
+  if (menuEl.parentNode !== host) host.append(menuEl);
+  ctxFns = [];
+  const list = items.filter(Boolean).filter((v, i, a) => v !== '-' || (i && a[i - 1] !== '-' && i < a.length - 1));
+  menuEl.innerHTML = list.map(v => v === '-' ? '<hr>' : typeof v === 'string' ? `<small>${esc(v)}</small>`
+    : (ctxFns.push(v[1]), `<button class="mi" role="${v.length > 2 ? 'menuitemcheckbox' : 'menuitem'}" data-i="${ctxFns.length - 1}"${v.length > 2 ? ` aria-checked="${!!v[2]}"` : ''}>${esc(v[0])}</button>`)).join('');
+  menuFor = { key: null, opener: document.activeElement };
+  menuEl.hidden = false;
+  place(x, y);
+  menuEl.querySelector('.mi')?.focus();
+}
+function playerItems() {
+  const streams = part()?.Stream || [], audio = streams.filter(s => s.streamType === 2), subs = streams.filter(s => s.streamType === 3);
+  return [
+    [video.paused ? 'Play' : 'Pause', togglePlay],
+    ['Back 10 seconds', () => seek(pos() - 10)], ['Forward 30 seconds', () => seek(pos() + 30)],
+    P.skip && [P.skip.type === 'intro' ? 'Skip intro' : 'Skip credits', skipIntro],
+    P.next && [P.next.type === 'episode' ? 'Next episode' : `Play next: ${P.next.title}`, playNext],
+    audio.length > 1 && '-', audio.length > 1 && 'Audio', ...(audio.length > 1 ? audio.map(s => [s.displayTitle, () => pickStream('audio', String(s.id)), s.selected]) : []),
+    subs.length && '-', subs.length && 'Subtitles',
+    ...(subs.length ? [['Off', () => pickStream('subtitle', '0'), !selSub()], ...subs.map(s => [s.displayTitle, () => pickStream('subtitle', String(s.id)), s.selected])] : []),
+    '-',
+    document.pictureInPictureEnabled && ['Picture-in-picture', togglePip, !!document.pictureInPictureElement],
+    ['Full screen', toggleFs, !!document.fullscreenElement],
+    ['Ambient glow', () => pq('[data-p=glow]')?.click() ?? (store.set('glow', !glowOn()), player.classList.toggle('noglow', !glowOn())), glowOn()],
+    ['Speed, quality and more', () => togglePanel(true)],
+    '-',
+    ['Keyboard shortcuts', showKeys],
+    ['Stop', () => player.close()],
+  ];
+}
+function pageItems(target) {
+  const link = target.closest('a[href]'), href = link && link.getAttribute('href') !== '#' && link.href;
+  // on a title's page or the home banner: the same actions as its buttons
+  const area = target.closest('.detail, .hero');
+  const acts = area ? [...area.querySelectorAll('.actions button, .actions a.btn')].map(b => [b.getAttribute('aria-label') || b.textContent.trim(), () => b.click()]) : [];
+  return [
+    href && ['Open in new tab', () => window.open(href, '_blank', 'noopener')],
+    href && navigator.clipboard && ['Copy link', () => navigator.clipboard.writeText(href).then(() => toast('Link copied'))],
+    '-', ...acts,
+    HT.el ? ['Turn off banner trailers', () => { store.set('trailers', false); stopHeroTrailer(); toast('Banner trailers are off. Turn them back on from this menu.'); }]
+      : store.get('trailers') === false && $('#hero') && ['Turn on banner trailers', () => { store.set('trailers', null); heroTrailer(cache.get($('#hero').dataset.key)); }],
+    '-',
+    ['Back', () => history.back()], ['Forward', () => history.forward()], ['Reload page', () => location.reload()],
+    '-',
+    ['Search', () => $('[data-search]')?.focus()],
+    ['Keyboard shortcuts', showKeys],
+    [isTV() ? 'Leave TV mode' : 'TV mode', () => { store.set('tv', !isTV()); location.reload(); }],
+  ];
+}
+document.addEventListener('contextmenu', e => {
+  if (e.shiftKey || e.target.closest('input, textarea, select, #menu, #keys, #saver') || String(getSelection()).trim()) return;
+  e.preventDefault();
+  let { clientX: x, clientY: y } = e;
+  if (!x && !y) { const r = e.target.getBoundingClientRect(); x = r.left + 12; y = r.top + Math.min(r.height, 40); } // menu key on the keyboard
+  if (player.open && player.contains(e.target)) return openCtx(playerItems(), x, y);
+  const btn = e.target.closest('.cbox')?.querySelector('[data-action=menu]');
+  if (btn) return openMenu(btn.dataset.key, btn, x, y);
+  openCtx(pageItems(e.target), x, y);
+});
+
+/* ---------- Keyboard shortcuts: ? ---------- */
+const keysEl = $('#keys');
+const KEYS = [
+  ['Anywhere', [['/', 'Search'], ['?', 'This list'], ['Right-click', 'Menu for what you clicked'], ['Shift + right-click', "The browser's own menu"]]],
+  ['Player', [['Space or K', 'Play or pause'], ['← → or J L', 'Back or forward 10 seconds'], ['↑ ↓', 'Volume'], ['M', 'Mute'], ['F', 'Full screen'],
+    ['P', 'Picture-in-picture'], ['S', 'Skip intro or credits'], ['G H', 'Subtitles earlier or later'], ['Esc', 'Shrink to the mini player']]],
+];
+function showKeys() {
+  closeMenu();
+  keysEl.innerHTML = `<h2 id="keys-h">Keyboard shortcuts</h2><div class="kcols">${KEYS.map(([h, list]) => `<section><h3>${h}</h3><dl>${list.map(([k, d]) =>
+    `<div><dt>${k.split(/( or | \+ |\s)/).map(p => /^( or | \+ |\s)$/.test(p) ? esc(p) : `<kbd>${esc(p)}</kbd>`).join('')}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></section>`).join('')}</div>
+    <button class="btn ghost" data-close>Close</button>`;
+  keysEl.open ? null : keysEl.showModal();
+  keysEl.querySelector('[data-close]').focus();
+}
+keysEl.addEventListener('click', e => { if (e.target === keysEl || e.target.closest('[data-close]')) keysEl.close(); });
+document.addEventListener('keydown', e => {
+  if (e.key === '?' && !e.target.matches('input, textarea, select')) { e.preventDefault(); keysEl.open ? keysEl.close() : showKeys(); }
+});
+
+/* ---------- Picture-in-picture, ambient glow, subtitle style ---------- */
+// the floating window takes the video; the player shrinks to the mini bar so the page is usable
+const togglePip = () => document.pictureInPictureElement ? document.exitPictureInPicture().catch(() => {})
+  : video.requestPictureInPicture?.().then(() => { setMini(true); renderPanel(); }, () => toast("Picture-in-picture isn't available for this video."));
+video.addEventListener('leavepictureinpicture', () => setTimeout(() => { if (P.it && player.open && !video.paused) setMini(false); }, 50)); // "back to tab"; closing the window pauses
+if (!document.pictureInPictureEnabled) pq('[data-p=pip]').hidden = true;
+
+const glowOn = () => store.get('glow') !== false;
+player.classList.toggle('noglow', !glowOn());
+const glowCtx = pq('.p-glow').getContext('2d');
+setInterval(() => {
+  if (!player.open || !glowOn() || player.classList.contains('mini') || video.readyState < 2 || document.hidden) return;
+  glowCtx.globalAlpha = .35; // blend into the last frame so the light changes smoothly
+  try { glowCtx.drawImage(video, 0, 0, 32, 18); } catch {}
+}, 150);
+
+const SUB_SIZES = [[75, 'Small'], [100, 'Normal'], [130, 'Large'], [165, 'Huge']];
+const SUB_LOOKS = [['shadow', 'White, outlined'], ['box', 'White on black'], ['yellow', 'Yellow, outlined']];
+const subStyle = () => ({ size: 100, look: 'shadow', ...store.get('substyle') });
+const cueStyle = document.head.appendChild(document.createElement('style'));
+function applySubStyle() {
+  const { size, look } = subStyle(), outline = 'text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 4px #000; background: transparent';
+  cueStyle.textContent = `#player video::cue { font-size: ${size}%; ${{ shadow: `color: #fff; ${outline}`, box: 'color: #fff; background: rgba(0,0,0,.78); text-shadow: none', yellow: `color: #ffe14d; ${outline}` }[look]} }`;
+}
+applySubStyle();
+function setSubStyle(k, v) {
+  store.set('substyle', { ...subStyle(), [k]: v });
+  applySubStyle();
+  renderPanel();
+  if (k === 'size' && selSub() && !textSub(selSub()) && !DEMO) load(pos()); // subtitles burned in by the server: it redraws them at the new size
+}
+
+/* ---------- Home banner trailer: a few seconds in, the top title's trailer plays muted behind it ---------- */
+const HT = { t: 0, el: null, hls: null, session: null };
+function stopHeroTrailer() {
+  clearTimeout(HT.t);
+  HT.hls?.destroy(); HT.hls = null;
+  if (HT.session) { const s = store.get('server'); fetch(`${s.uri}/video/:/transcode/universal/stop?session=${HT.session}`, { headers: plexHeaders(s.token) }).catch(() => {}); HT.session = null; }
+  if (HT.el) { const v = HT.el; HT.el = null; v.classList.remove('in'); v.pause(); setTimeout(() => v.remove(), 1300); }
+  $('.ht-sound')?.remove();
+}
+function heroTrailer(it) {
+  stopHeroTrailer();
+  if (!it || store.get('trailers') === false || isTV() || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
+  HT.t = setTimeout(async () => {
+    const key = it.type === 'episode' ? it.grandparentRatingKey : it.type === 'season' ? it.parentRatingKey : it.ratingKey;
+    const clip = ((await pms(`/library/metadata/${key}/extras`).catch(() => ({}))).Metadata || []).find(x => x.subtype === 'trailer');
+    const here = () => $('#hero')?.dataset.key === it.ratingKey && !player.open && !document.hidden;
+    if (!clip || !here()) return;
+    const s = store.get('server');
+    let src = DEMO_STREAM;
+    if (!DEMO) {
+      // a small, short stream from the server: 720p, no subtitles
+      const session = uuid(), { Accept, ...hdr } = plexHeaders(s.token);
+      const q = new URLSearchParams({ path: `/library/metadata/${clip.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'hls', fastSeek: 1, directPlay: 0, directStream: 1,
+        videoQuality: 60, maxVideoBitrate: 3000, videoResolution: '1280x720', subtitles: 'none', location: 'lan', session, 'X-Plex-Session-Identifier': session,
+        'X-Plex-Client-Profile-Extra': 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac,mp3)', ...hdr });
+      const d = await fetch(`${s.uri}/video/:/transcode/universal/decision?${q}`, { headers: { Accept: 'application/json' } }).then(r => r.json(), () => null);
+      if (!d || d.MediaContainer?.generalDecisionCode >= 2000 || !here()) return;
+      HT.session = session;
+      src = `${s.uri}/video/:/transcode/universal/start.m3u8?${q}`;
+    }
+    const v = document.createElement('video');
+    v.className = 'ht'; v.muted = true; v.playsInline = true;
+    amb.append(v);
+    HT.el = v;
+    if (window.Hls?.isSupported()) {
+      HT.hls = new Hls(DEMO ? {} : { xhrSetup: x => { x.setRequestHeader('X-Plex-Token', s.token); x.setRequestHeader('X-Plex-Client-Identifier', store.get('cid')); } });
+      HT.hls.on(Hls.Events.ERROR, (_, d) => d.fatal && stopHeroTrailer());
+      HT.hls.loadSource(src); HT.hls.attachMedia(v);
+    } else v.src = src;
+    v.addEventListener('playing', () => v.classList.add('in'), { once: true });
+    v.addEventListener('ended', stopHeroTrailer);
+    v.addEventListener('timeupdate', () => { if (v.currentTime > 150) stopHeroTrailer(); }); // a long "trailer" is really a featurette
+    v.play().catch(stopHeroTrailer);
+    // sound toggle next to the banner's buttons
+    $('#hero .actions')?.insertAdjacentHTML('beforeend', `<button class="btn ghost round ht-sound" aria-pressed="false" aria-label="Trailer sound" title="Trailer sound">${ICON.muted}</button>`);
+  }, 4000);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.ht-sound');
+  if (!b || !HT.el) return;
+  HT.el.muted = !HT.el.muted;
+  b.innerHTML = HT.el.muted ? ICON.muted : ICON.sound; b.setAttribute('aria-pressed', String(!HT.el.muted));
+});
+// scrolled past the banner, or another tab: the trailer waits
+const htPark = () => { if (!HT.el) return; const away = scrollY > innerHeight * .45 || document.hidden; HT.el.classList.toggle('in', !away); away ? HT.el.pause() : HT.el.play().catch(() => {}); };
+window.addEventListener('scroll', htPark, { passive: true });
+document.addEventListener('visibilitychange', htPark);
 
 /* ---------- TV mode: the remote's arrow keys move focus between links and buttons, Back goes back ---------- */
 const NAV = 'a[href], button:not([disabled]), input:not([type=range]), select, [tabindex="0"]';
