@@ -1198,6 +1198,8 @@ async function route() {
   const n = ++nav, hash = location.hash || '#/';
   if (!DEMO) {
     if (!store.get('token')) { if (hash !== '#/login') return void (location.hash = '#/login'); }
+    // already signed in: a bookmark or autocomplete that still points at #/login shouldn't ask again
+    else if (hash === '#/login') return void (location.hash = '#/');
     else if (!store.get('server') && hash !== '#/servers') return void (location.hash = '#/servers');
   }
   document.body.classList.add('busy');
