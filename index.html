@@ -569,6 +569,7 @@ const ICON = {
   photo: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
   list: svg('<path d="M4 6h16M4 12h10M4 18h10"/><path d="M17 15v6l4.5-3z"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  refresh: svg('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5M20 3.5v5h-5"/>'),
   rw: svg('<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>'),
   ff: svg('<path d="M6 17l5-5-5-5M13 17l5-5-5-5"/>'),
   pause: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4.2" height="16" rx="1.2"/><rect x="13.8" y="4" width="4.2" height="16" rx="1.2"/></svg>',
@@ -1044,7 +1045,8 @@ async function libView(key, qs) {
     ${sel('genre', 'All genres', dirs(genres))}${sel('decade', 'Any decade', dirs(decades))}
     ${sec.type === 'movie' ? sel('resolution', 'Any resolution', [['4k', '4K'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['sd', 'SD']]) : ''}
     <button class="toggle" data-action="toggle-unwatched" aria-pressed="${unwatched}">Unwatched only</button>
-    <button class="toggle" data-action="surprise" data-key="${key}">${ICON.shuffle}Surprise me</button></div>`;
+    <button class="toggle" data-action="surprise" data-key="${key}">${ICON.shuffle}Surprise me</button>
+    <button class="toggle" data-action="refresh-lib" data-key="${key}">${ICON.refresh}Refresh library</button></div>`;
   const empty = filtered ? 'Nothing here matches these filters.' : 'This library is empty. Add files to its folders on the server and run a scan.';
   return {
     view: 'lib', art: artOf(list[0]),
@@ -1067,6 +1069,16 @@ async function surprise(key) {
 }
 
 // every episode of a show (or season) in random order, played as a queue
+// same as "Scan library files" in Plex: picks up files added, changed or removed on disk
+async function refreshLib(key) {
+  const name = sections?.find(x => String(x.key) === key)?.title || 'this library';
+  if (!DEMO) {
+    const s = store.get('server'), r = await fetch(`${s.uri}/library/sections/${key}/refresh`, { headers: plexHeaders(s.token) }).catch(() => null);
+    if (!r?.ok) return toast(r?.status === 401 || r?.status === 403 ? `Only the owner of ${s.name} can refresh libraries.` : `Couldn't reach ${s.name}. Try again.`);
+  }
+  toast(`Looking for new and changed files in ${name}. New titles show up here in a minute or two.`);
+}
+
 async function shuffle(key) {
   const it = cache.get(key), all = (await pms(`/library/metadata/${key}/${it?.type === 'season' ? 'children' : 'allLeaves'}`)).Metadata || [];
   const regular = all.filter(e => e.parentIndex > 0), eps = regular.length ? regular : all; // specials only if that's all there is
@@ -2353,6 +2365,7 @@ document.addEventListener('click', e => {
     watched: () => toggleWatched(t.dataset.key),
     shuffle: () => shuffle(t.dataset.key),
     surprise: () => surprise(t.dataset.key),
+    'refresh-lib': () => refreshLib(t.dataset.key),
     'toggle-unwatched': () => setLib({ unwatched: t.getAttribute('aria-pressed') === 'true' ? '' : '1' }),
     'close-player': () => player.close(),
     'leave-demo': () => { location.href = location.pathname + '#/login'; },

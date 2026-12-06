@@ -39,7 +39,7 @@ TV mode can also be turned on from the sidebar, or with `?tv` in the address.
 ## What it does
 
 - Home with Continue watching, On deck and recently added rows
-- Libraries with sorting, genre/decade/resolution filters, collections, paged loading and "Surprise me" (a random pick)
+- Libraries with sorting, genre/decade/resolution filters, collections, paged loading, "Surprise me" (a random pick) and "Refresh library" (scan for new files)
 - Movie, show, season and collection pages with title logos, IMDb / Rotten Tomatoes / TMDB scores, critic reviews,
   cast and crew pages, trailers and extras, file details (video, audio, size), and shuffle play for shows and seasons
 - Playlists, a card menu (mark watched, go to show, add to playlist) and Plex Home profiles
