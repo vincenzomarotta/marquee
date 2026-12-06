@@ -98,6 +98,17 @@ h1 { font-size: clamp(2.6rem, 6vw, 5.4rem); font-weight: 900; line-height: .92; 
 .badge.solid { border-color: transparent; background: rgba(238,233,225,.14); color: var(--text) }
 .score { display: inline-flex; align-items: center; gap: 5px; color: var(--text); font-weight: 600 }
 .score svg { width: 14px; height: 14px; fill: var(--gold) }
+.score.src svg { width: 16px; height: 16px }
+.score b { font-size: .68rem; font-weight: 800; padding: 1px 4px; border-radius: 3px; letter-spacing: .01em }
+.score .imdb { background: #f5c518; color: #000 }
+.score .tmdb { background: #01b4e4; color: #0d253f }
+.review { flex: none; width: min(340px, 80vw); scroll-snap-align: start; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 12px; background: rgba(28,32,38,.9); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border: 1px solid var(--line) }
+.review blockquote { margin: 0; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden }
+.review figcaption { margin-top: auto; display: flex; align-items: center; gap: 10px; font-size: .85rem }
+.review figcaption svg { width: 20px; height: 20px; flex: none }
+.review figcaption small { display: block; color: var(--muted) }
+.review figcaption a { margin-left: auto; color: var(--muted); font-weight: 600; white-space: nowrap }
+.review figcaption a:hover { color: var(--text) }
 .summary { max-width: 62ch; margin-top: 14px; color: var(--text); text-shadow: 0 1px 2px rgba(0,0,0,.7), 0 0 18px rgba(0,0,0,.5); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden }
 .summary.full { display: block }
 .resume { display: flex; align-items: center; gap: 12px; margin-top: 20px; max-width: 380px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums }
@@ -338,7 +349,8 @@ a.person:hover b { text-decoration: underline; text-underline-offset: 3px }
 .rail .who i, .np-who i { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: .75rem; font-weight: 700; overflow: hidden; flex: none }
 .np-who img { width: 100%; height: 100%; object-fit: cover }
 .tabs { display: flex; gap: 8px; margin-top: 22px }
-.toggle { display: inline-flex; align-items: center }
+.toggle { display: inline-flex; align-items: center; gap: 8px }
+.toggle svg, .btn svg { flex: none }
 a.toggle[aria-current] { background: var(--gold); color: var(--gold-ink) }
 .page .tools .btn { margin: 0 }
 .more { height: 1px }
@@ -439,7 +451,7 @@ video::cue { background: rgba(0,0,0,.6); color: #fff; font-family: 'Schibsted Gr
         </div>
         <div class="p-right">
           <span class="p-ends"></span>
-          <button class="pbtn" data-p="panel" aria-label="Audio, subtitles, quality and speed" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12.5h3.5M13.5 12.5H17M7 15.5h6.5"/></svg></button>
+          <button class="pbtn" data-p="panel" aria-label="Audio, subtitles, quality, speed and sleep timer" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 12.5h3.5M13.5 12.5H17M7 15.5h6.5"/></svg></button>
           <button class="pbtn" data-p="fs" aria-label="Full screen (F)">
             <svg class="i-enter" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
             <svg class="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
@@ -492,6 +504,7 @@ const ICON = {
   home: svg('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>'),
   search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  shuffle: svg('<path d="M3 7h3.5c2 0 3.2 1 4.3 2.6l2.4 4.8c1.1 1.6 2.3 2.6 4.3 2.6H21M3 17h3.5c1.4 0 2.4-.5 3.2-1.4M14.3 8.4c.8-.9 1.8-1.4 3.2-1.4H21M18 4l3 3-3 3M18 14l3 3-3 3"/>'),
   server: svg('<rect x="4" y="4" width="16" height="7" rx="2"/><rect x="4" y="13" width="16" height="7" rx="2"/><path d="M8 7.5h.01M8 16.5h.01"/>'),
   movie: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>'),
   show: svg('<rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 21h8"/>'),
@@ -581,6 +594,13 @@ const demo = (() => {
     Role: cast(i), ...credits(i), Media: media(i), addedAt: now - i * 259200, thumb: `/t/m${i}`, art: `/a/m${i}`,
     ...(i % 3 === 0 && { viewCount: 1 }), ...(i % 4 === 1 && { viewOffset: (18 + i * 3) * 60000 }),
     ...(i % 2 === 0 && { Image: [{ type: 'clearLogo', url: `/logo/m${i}` }] }),
+    Rating: [{ image: 'imdb://image.rating', type: 'audience', value: 5.8 + (i * 7 % 33) / 10 },
+      { image: `rottentomatoes://image.rating.${i % 5 === 2 ? 'rotten' : 'ripe'}`, type: 'critic', value: i % 5 === 2 ? 4.1 : 7 + (i * 3 % 29) / 10 },
+      { image: `rottentomatoes://image.rating.${i % 4 === 3 ? 'spilled' : 'upright'}`, type: 'audience', value: i % 4 === 3 ? 5.2 : 7.4 + (i % 5) / 10 }],
+    Review: [['Dana Whitlock', 'The Coastline Review', 'fresh', `${title} earns every quiet minute. The kind of film that keeps going after the credits.`],
+      ['Marcus Bell', 'Reel North', i % 5 === 2 ? 'rotten' : 'fresh', 'Beautifully shot, though the middle stretch wanders more than it needs to.'],
+      ['Priya Anand', 'Second Screening', 'fresh', 'Small in scale and big in feeling. The cast is uniformly excellent.']]
+      .map(([tag, source, v, text], j) => ({ id: j, tag, source, text, image: `rottentomatoes://image.review.${v}` })),
   }));
   const shows = S.map(([title, summary], i) => {
     const sk = `s${i}`;
@@ -672,7 +692,8 @@ const demo = (() => {
         if (q.get('resolution')) list = list.filter(x => x.Media?.[0]?.videoResolution === q.get('resolution'));
         for (const [k, f] of [['actor', 'Role'], ['director', 'Director'], ['writer', 'Writer']]) if (q.get(k)) list = list.filter(x => x[f]?.some(p => p.id === q.get(k)));
         const [f, dir] = (q.get('sort') || 'titleSort').split(':');
-        list.sort(cmp(f === 'titleSort' ? 'title' : f, dir === 'desc'));
+        if (f === 'random') list.sort(() => Math.random() - .5);
+        else list.sort(cmp(f === 'titleSort' ? 'title' : f, dir === 'desc'));
         const start = +(q.get('X-Plex-Container-Start') || 0), size = +(q.get('X-Plex-Container-Size') || list.length);
         return { librarySectionTitle: m[1] === '1' ? 'Movies' : 'TV Shows', totalSize: list.length, size: Math.min(size, list.length - start), Metadata: list.slice(start, start + size) };
       }
@@ -783,12 +804,36 @@ function headline(it, full) {
     it.childCount && `${it.childCount} seasons`,
     it.leafCount && `${it.leafCount} episodes`,
   ].filter(Boolean).map(x => `<span>${esc(x)}</span>`);
-  if (it.audienceRating) meta.push(`<span class="score" title="Audience rating">${ICON.star}${(+it.audienceRating).toFixed(1)}</span>`);
+  const src = full && scores(it);
+  if (src) meta.push(src);
+  else if (it.audienceRating) meta.push(`<span class="score" title="Audience rating">${ICON.star}${(+it.audienceRating).toFixed(1)}</span>`);
   if (it.contentRating) meta.push(`<span class="badge">${esc(it.contentRating)}</span>`);
   if (full) [resLabel(md.videoResolution), chLabel(md.audioChannels)].filter(Boolean).forEach(x => meta.push(`<span class="badge solid">${esc(x)}</span>`));
   const logo = logoOf(it); // the title's own lettering, when the server has it
   return `<h1>${logo ? `<img class="logo" src="${logoImg(logo)}" alt="${esc(t)}" onerror="this.replaceWith(this.alt)">` : esc(t)}</h1>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}${full && it.tagline ? `<p class="tagline">${esc(it.tagline)}</p>` : ''}<div class="meta">${meta.join('')}</div>`;
 }
+
+// IMDb, Rotten Tomatoes and TMDB scores, when the server's metadata agent provides them
+const RT = {
+  ripe: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="9.3" r="5.9" fill="#fa320a"/><path d="M4.6 3.4c1.3-.2 2.5.3 3.4 1.2.8-1 2-1.5 3.3-1.3-.7 1.1-1.9 1.8-3.3 1.9-1.4 0-2.7-.7-3.4-1.8z" fill="#00912d"/></svg>',
+  rotten: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.8l1.5 3 3.3-.7-1 3.1 2.6 2-3.2.9.2 3.3-3-1.6-2.8 1.8-.1-3.3-3.2-.8 2.4-2.2-1.1-3.1 3.3.5z" fill="#0ac855"/></svg>',
+  upright: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="4.8" cy="5.4" r="2.2" fill="#ffd54a"/><circle cx="8" cy="4.2" r="2.5" fill="#ffd54a"/><circle cx="11.2" cy="5.4" r="2.2" fill="#ffd54a"/><path d="M2.8 6.6h10.4L11.7 15H4.3z" fill="#fa320a"/><path d="M6.2 6.6l.4 8.4M9.8 6.6l-.4 8.4" stroke="#fff" stroke-width="1.1"/></svg>',
+  spilled: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.6 9.6l7.2-5.4 3.8 6.6-6.9 3.6z" fill="#0ac855"/><circle cx="12.4" cy="13" r="1.7" fill="#ffd54a"/><circle cx="14.3" cy="10.6" r="1.4" fill="#ffd54a"/></svg>',
+};
+const rtIcon = image => RT[(image || '').split('.').pop()] || (/fresh/.test(image) ? RT.ripe : RT.rotten); // rating.ripe, rating.upright, review.fresh ...
+function scores(it) {
+  return (it.Rating || []).map(r => {
+    const [src] = (r.image || '').split('://'), v = +r.value;
+    if (!v) return '';
+    if (src === 'imdb') return `<span class="score src" title="IMDb rating"><b class="imdb">IMDb</b>${v.toFixed(1)}</span>`;
+    if (src === 'themoviedb') return `<span class="score src" title="TMDB user score"><b class="tmdb">TMDB</b>${Math.round(v * 10)}%</span>`;
+    if (src === 'rottentomatoes') return `<span class="score src" title="Rotten Tomatoes ${r.type === 'critic' ? 'critics' : 'audience'}">${rtIcon(r.image)}${Math.round(v * 10)}%</span>`;
+    return '';
+  }).join('');
+}
+const reviews = list => `<section class="row"><div class="row-head"><h2>Reviews</h2>${rowEnd()}</div><div class="scroller">${list.slice(0, 20).map(r =>
+  `<figure class="review"><blockquote>${esc(r.text)}</blockquote><figcaption>${rtIcon(r.image)}<span><b>${esc(r.tag)}</b><small>${esc(r.source || '')}</small></span>
+  ${/^https?:/.test(r.link || '') ? `<a href="${esc(r.link)}" target="_blank" rel="noopener noreferrer">Read</a>` : ''}</figcaption></figure>`).join('')}</div></section>`;
 
 const resume = it => it.viewOffset && it.duration
   ? `<div class="resume"><div class="bar"><i style="width:${Math.min(100, it.viewOffset / it.duration * 100)}%"></i></div><span>${dur(it.duration - it.viewOffset)} left</span></div>` : '';
@@ -800,6 +845,7 @@ function actions(it, hero, up) {
   if (hero) btns.push(`<a class="btn ${playable(it) ? 'ghost' : 'primary'}" href="#/item/${it.ratingKey}">Details</a>`);
   else {
     if (playable(it) && it.viewOffset) btns.push(`<button class="btn ghost" data-play="${it.ratingKey}" data-start>Play from start</button>`);
+    if (it.type === 'show' || it.type === 'season') btns.push(`<button class="btn ghost" data-action="shuffle" data-key="${it.ratingKey}">${ICON.shuffle}Shuffle</button>`);
     const seen = isWatched(it);
     btns.push(`<button class="btn ghost round" data-action="watched" data-key="${it.ratingKey}" aria-pressed="${seen}" title="${seen ? 'Mark as unwatched' : 'Mark as watched'}" aria-label="${seen ? 'Mark as unwatched' : 'Mark as watched'}">${ICON.check}</button>`);
   }
@@ -916,7 +962,8 @@ async function libView(key, qs) {
   const tools = `<div class="tools"><select data-lib-sort aria-label="Sort by">${SORTS.map(([v, l]) => `<option value="${v}"${v === sort ? ' selected' : ''}>${l}</option>`).join('')}</select>
     ${sel('genre', 'All genres', dirs(genres))}${sel('decade', 'Any decade', dirs(decades))}
     ${sec.type === 'movie' ? sel('resolution', 'Any resolution', [['4k', '4K'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['sd', 'SD']]) : ''}
-    <button class="toggle" data-action="toggle-unwatched" aria-pressed="${unwatched}">Unwatched only</button></div>`;
+    <button class="toggle" data-action="toggle-unwatched" aria-pressed="${unwatched}">Unwatched only</button>
+    <button class="toggle" data-action="surprise" data-key="${key}">${ICON.shuffle}Surprise me</button></div>`;
   const empty = filtered ? 'Nothing here matches these filters.' : 'This library is empty. Add files to its folders on the server and run a scan.';
   return {
     view: 'lib', art: artOf(list[0]),
@@ -925,6 +972,27 @@ async function libView(key, qs) {
         : `<p class="muted" style="margin-top:24px">${empty}</p>`}</div>`,
     after: () => list.length < totalN && more(path, list.length, totalN),
   };
+}
+
+// a random title from this library and its current filters, unwatched first
+async function surprise(key) {
+  const p = new URLSearchParams(location.hash.split('?')[1] || ''), q = new URLSearchParams({ sort: 'random', 'X-Plex-Container-Start': 0, 'X-Plex-Container-Size': 1 });
+  FILTERS.forEach(k => p.get(k) && q.set(k, p.get(k)));
+  const pick = async unseen => (await pms(`/library/sections/${key}/all?${q}${unseen ? '&unwatched=1' : ''}`)).Metadata?.[0];
+  const it = await pick(true) || await pick(false);
+  if (!it) return toast('Nothing here matches these filters.');
+  cache.set(it.ratingKey, it);
+  location.hash = `#/item/${it.ratingKey}`;
+}
+
+// every episode of a show (or season) in random order, played as a queue
+async function shuffle(key) {
+  const it = cache.get(key), all = (await pms(`/library/metadata/${key}/${it?.type === 'season' ? 'children' : 'allLeaves'}`)).Metadata || [];
+  const regular = all.filter(e => e.parentIndex > 0), eps = regular.length ? regular : all; // specials only if that's all there is
+  if (!eps.length) return toast('There are no episodes to shuffle.');
+  for (let i = eps.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [eps[i], eps[j]] = [eps[j], eps[i]]; }
+  eps.forEach(e => cache.set(e.ratingKey, e));
+  play(eps[0].ratingKey, true, eps);
 }
 
 // next page when the end of the grid scrolls into view
@@ -1030,7 +1098,7 @@ async function searchView(q) {
 }
 
 async function itemView(key) {
-  const it = (await pms(`/library/metadata/${key}`)).Metadata[0];
+  const it = (await pms(`/library/metadata/${key}?includeReviews=1`)).Metadata[0];
   cache.set(it.ratingKey, it);
   let extras;
   const [kids, similar, leaves] = await Promise.all([
@@ -1057,6 +1125,7 @@ async function itemView(key) {
   const up = upNext(it.type === 'show' ? leaves?.Metadata : it.type === 'season' ? kids.Metadata : null);
   if (extras.length) below += row('Trailers and extras', extras, true);
   if (it.Role?.length) below += people(it.Role);
+  if (it.Review?.length) below += reviews(it.Review);
   if (similar?.Metadata?.length) below += row('More like this', similar.Metadata);
 
   const genres = it.Genre?.length ? `<div class="chips">${it.Genre.map(g => `<span>${esc(g.tag)}</span>`).join('')}</div>` : '';
@@ -1658,7 +1727,8 @@ function paint() {
   P.skip = sk && !(sk === credits && P.next && !pq('.p-next').hidden) ? sk : null;
   pq('.p-skip').hidden = !P.skip;
   if (P.skip) pq('.p-skip').textContent = P.skip.type === 'intro' ? 'Skip intro' : 'Skip credits';
-  if (P.next && !P.nextShown && t && p >= (credits ? credits.startTimeOffset / 1000 : t - 30)) showNext();
+  if (P.next && !P.nextShown && P.sleep !== 'end' && t && p >= (credits ? credits.startTimeOffset / 1000 : t - 30)) showNext();
+  if (typeof P.sleep === 'number' && Date.now() >= P.sleep) { P.sleep = P.sleepSel = null; video.pause(); renderPanel(); } // sleep timer ran out
 }
 ['timeupdate', 'progress', 'durationchange', 'seeking'].forEach(ev => video.addEventListener(ev, paint));
 video.addEventListener('waiting', () => player.classList.add('loading'));
@@ -1666,7 +1736,9 @@ video.addEventListener('waiting', () => player.classList.add('loading'));
 video.addEventListener('play', () => { player.classList.remove('paused'); timeline('playing'); showUI(); });
 video.addEventListener('pause', () => { player.classList.add('paused'); timeline('paused'); showUI(); });
 const playNext = () => play(P.next.ratingKey, true, P.queue);
-video.addEventListener('ended', () => P.next ? playNext() : player.close());
+// at the end: the next item, unless there is none or the sleep timer says stop here
+const finish = () => P.next && P.sleep !== 'end' ? playNext() : player.close();
+video.addEventListener('ended', finish);
 
 function showNext() {
   const n = P.next;
@@ -1696,7 +1768,11 @@ function renderPanel() {
       : selSub() ? '<p class="p-mode">Built into the picture by the server.<br>Timing can only be changed for subtitle files.</p></section>' : '</section>') +
     col('Quality', QUALITY.map(([b, l]) => [l, `data-p="quality" data-b="${b}"`, b === P.bitrate])).replace(/<\/section>$/,
       `<p class="p-mode">${DEMO ? 'Sample stream' : P.direct ? 'Playing the original file' : 'Converted by your server'}</p></section>`) +
-    col('Speed', [.5, .75, 1, 1.25, 1.5, 2].map(r => [r === 1 ? 'Normal' : `${r}×`, `data-p="speed" data-r="${r}"`, r === video.defaultPlaybackRate]));
+    col('Speed', [.5, .75, 1, 1.25, 1.5, 2].map(r => [r === 1 ? 'Normal' : `${r}×`, `data-p="speed" data-r="${r}"`, r === video.defaultPlaybackRate])) +
+    col('Sleep timer', [['Off', ''], [`End of this ${P.it.type === 'episode' ? 'episode' : P.it.type === 'movie' ? 'movie' : 'video'}`, 'end'], ['15 minutes', '15'], ['30 minutes', '30'], ['60 minutes', '60'], ['90 minutes', '90']]
+      .map(([l, m]) => [l, `data-p="sleep" data-m="${m}"`, (P.sleepSel || '') === m])).replace(/<\/section>$/,
+      P.sleep === 'end' ? '<p class="p-mode">Stops when this ends,<br>without playing the next one.</p></section>'
+      : P.sleep ? `<p class="p-mode">Pauses at ${new Date(P.sleep).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p></section>` : '</section>');
 }
 
 async function pickStream(kind, id) {
@@ -1734,7 +1810,7 @@ const togglePlay = () => { video.paused ? video.play().catch(() => {}) : video.p
 const toggleFs = () => document.fullscreenElement ? document.exitFullscreen() : player.requestFullscreen?.();
 const setVol = d => { video.muted = false; video.volume = Math.max(0, Math.min(1, video.volume + d)); };
 // credits that run to the end of the file: skipping them means moving on, like the video ending
-const skipIntro = () => { const m = P.skip; if (!m) return; m.endTimeOffset >= total() * 1000 - 2000 ? (P.next ? playNext() : player.close()) : seek(m.endTimeOffset / 1000); };
+const skipIntro = () => { const m = P.skip; if (!m) return; m.endTimeOffset >= total() * 1000 - 2000 ? finish() : seek(m.endTimeOffset / 1000); };
 // Minimize/expand: reopen the same <dialog> non-modal (mini) or modal (full). The video element never leaves the page, so playback carries on.
 function setMini(on) {
   if (!P.it || player.classList.contains('mini') === on) return;
@@ -1777,6 +1853,7 @@ player.addEventListener('click', e => {
     next: playNext,
     subsync: () => shiftSubs(+t.dataset.d),
     speed: () => { video.playbackRate = video.defaultPlaybackRate = +t.dataset.r; renderPanel(); },
+    sleep: () => { const m = t.dataset.m; P.sleepSel = m; P.sleep = m === 'end' ? 'end' : m ? Date.now() + m * 60000 : null; if (m === 'end') { clearInterval(P.countT); pq('.p-next').hidden = true; } renderPanel(); },
     'next-cancel': () => { clearInterval(P.countT); pq('.p-next').hidden = true; },
     stream: () => pickStream(t.dataset.kind, t.dataset.id),
     quality: () => { P.bitrate = +t.dataset.b; store.set('bitrate', P.bitrate); renderPanel(); if (DEMO) toast('The sample clip has one quality. On your server this changes the stream.'); else load(pos()); },
@@ -1826,6 +1903,7 @@ video.addEventListener('volumechange', () => {
 player.addEventListener('close', () => {
   if (P.switching) { P.switching = false; return; } // minimize/expand, not a stop
   player.classList.remove('mini');
+  P.sleep = P.sleepSel = null;
   if (!P.it) return;
   teardown();
   clearTimeout(P.hideT);
@@ -1845,6 +1923,8 @@ document.addEventListener('click', e => {
     switch: () => { location.hash = '#/servers'; },
     retry: route,
     watched: () => toggleWatched(t.dataset.key),
+    shuffle: () => shuffle(t.dataset.key),
+    surprise: () => surprise(t.dataset.key),
     'toggle-unwatched': () => setLib({ unwatched: t.getAttribute('aria-pressed') === 'true' ? '' : '1' }),
     'close-player': () => player.close(),
     'leave-demo': () => { location.href = location.pathname + '#/login'; },
