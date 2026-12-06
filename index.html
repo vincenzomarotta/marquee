@@ -853,7 +853,11 @@ async function serversView() {
 }
 
 async function homeView() {
-  const hubs = ((await pms('/hubs?count=20')).Hub || []).filter(h => h.Metadata?.length);
+  // Continue watching splits into a series row and a movies row
+  const hubs = ((await pms('/hubs?count=20')).Hub || []).flatMap(h => h.hubIdentifier !== 'home.continue' ? [h] : [
+    { ...h, title: 'Continue watching series', Metadata: h.Metadata?.filter(m => m.type === 'episode') },
+    { ...h, title: 'Continue watching movies', Metadata: h.Metadata?.filter(m => m.type !== 'episode') },
+  ]).filter(h => h.Metadata?.length);
   if (!hubs.length) return { view: 'home', html: `<div class="page"><h1>Nothing here yet</h1><p class="muted" style="margin-top:12px">Add media to a library on your server and it shows up here.</p></div>` };
   const first = hubs[0].Metadata[0];
   cache.set(first.ratingKey, first);
