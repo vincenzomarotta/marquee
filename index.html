@@ -352,6 +352,25 @@ a.person:hover b { text-decoration: underline; text-underline-offset: 3px }
 .toggle { display: inline-flex; align-items: center; gap: 8px }
 .toggle svg, .btn svg { flex: none }
 a.toggle[aria-current] { background: var(--gold); color: var(--gold-ink) }
+/* Year in review */
+.yr-who { margin-top: 18px }
+.yr-stats { display: flex; flex-wrap: wrap; gap: 18px 56px; margin: 36px 0 12px }
+.yr-stats b { display: block; font-size: clamp(2.4rem, 5vw, 3.6rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums }
+.yr-stats div:first-child b { color: var(--gold) }
+.yr-stats span { color: var(--muted); font-size: .92rem }
+.yr-facts { color: var(--muted); max-width: 70ch; line-height: 1.6 }
+.yr-facts strong { color: var(--text) }
+.yr-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 36px 56px; margin-top: 44px }
+.yr-charts h2 { font-size: 1.05rem; margin-bottom: 18px; padding: 0 }
+.cols { display: flex; align-items: flex-end; gap: 2px; height: 170px; margin-bottom: 26px; border-bottom: 1px solid var(--line) }
+.cols > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative }
+.cols i { width: 100%; max-width: 30px; min-height: 2px; background: var(--gold); border-radius: 4px 4px 0 0 }
+.cols > div:hover i { background: #f5c552 }
+.cols b { font-size: .78rem; margin-bottom: 4px; font-variant-numeric: tabular-nums }
+.cols small { position: absolute; top: calc(100% + 6px); color: var(--muted); font-size: .74rem }
+.hbars > div { display: grid; grid-template-columns: minmax(6em, 9em) 1fr 4.5em; align-items: center; gap: 12px; margin-bottom: 10px; font-size: .9rem }
+.hbars i { display: block; height: 10px; min-width: 2px; background: var(--gold); border-radius: 0 4px 4px 0 }
+.hbars span:last-child { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums }
 .page .tools .btn { margin: 0 }
 .more { height: 1px }
 /* Player extras: preview frames, browser-drawn subtitles, playback mode */
@@ -512,6 +531,7 @@ const ICON = {
   photo: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
   list: svg('<path d="M4 6h16M4 12h10M4 18h10"/><path d="M17 15v6l4.5-3z"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  chart: svg('<path d="M3 20h18M6 16v-5M11 16V6M16 16v-8M21 16v-3"/>'),
   more: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'),
   live: svg('<circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
 };
@@ -580,9 +600,12 @@ const demo = (() => {
   const DIR = ['Lena Vos', 'Idris Calder', 'Noor Haddad', 'Pavel Ruiz'], STU = ['Northlight Pictures', 'Harbour & Co.', 'Kestrel Films'];
   const cast = i => P.map((_, j) => (i + j) % P.length).slice(0, 7).map(k => ({ id: 'a' + k, tag: P[k][0], role: P[k][1] }));
   const credits = i => ({ Director: [{ id: 'd' + i % 4, tag: DIR[i % 4] }], Writer: [{ id: 'd' + (i + 1) % 4, tag: DIR[(i + 1) % 4] }, { id: 'w0', tag: 'Rosa Lind' }], studio: STU[i % 3] });
-  const media = i => [{ videoResolution: ['4k', '1080', '1080', '720'][i % 4], audioChannels: [6, 2, 8, 6][i % 4], Part: [{ id: i, Stream: [
-    { id: 1, streamType: 2, displayTitle: 'English (EAC3 5.1)', selected: true }, { id: 2, streamType: 2, displayTitle: 'Italiano (AAC Stereo)' },
-    { id: 3, streamType: 3, displayTitle: 'English (SRT)' }, { id: 4, streamType: 3, displayTitle: 'Italiano (SRT)' }, { id: 5, streamType: 3, displayTitle: 'English (SDH)' },
+  const media = i => [{ videoResolution: ['4k', '1080', '1080', '720'][i % 4], audioChannels: [6, 2, 8, 6][i % 4], container: ['mkv', 'mp4', 'mkv', 'mp4'][i % 4],
+    bitrate: [18400, 6200, 9800, 3900][i % 4], Part: [{ id: i, size: [21.4e9, 4.1e9, 7.6e9, 1.9e9][i % 4], Stream: [
+    { id: 9, streamType: 1, displayTitle: ['4K HDR10 (HEVC Main 10)', '1080p (H.264)', '1080p (HEVC)', '720p (H.264)'][i % 4] },
+    { id: 1, streamType: 2, languageCode: 'eng', displayTitle: 'English (EAC3 5.1)', selected: true }, { id: 2, streamType: 2, languageCode: 'ita', displayTitle: 'Italiano (AAC Stereo)' },
+    { id: 3, streamType: 3, languageCode: 'eng', displayTitle: 'English (SRT)' }, { id: 4, streamType: 3, languageCode: 'ita', displayTitle: 'Italiano (SRT)' },
+    { id: 5, streamType: 3, languageCode: 'eng', hearingImpaired: true, displayTitle: 'English (SDH)' },
   ] }] }];
   const now = Math.floor(Date.now() / 1000);
   const items = {}, kids = {}, label = {};
@@ -697,6 +720,18 @@ const demo = (() => {
         const start = +(q.get('X-Plex-Container-Start') || 0), size = +(q.get('X-Plex-Container-Size') || list.length);
         return { librarySectionTitle: m[1] === '1' ? 'Movies' : 'TV Shows', totalSize: list.length, size: Math.min(size, list.length - start), Metadata: list.slice(start, start + size) };
       }
+      if (path === '/accounts') return { Account: [{ id: 0, name: '' }, { id: 1, name: 'Vince' }, { id: 2, name: 'Giulia' }] };
+      if (path === '/status/sessions/history/all') {
+        const pool = Object.values(items).filter(x => x.type === 'movie' || x.type === 'episode'), y = new Date().getFullYear();
+        const list = Array.from({ length: 320 }, (_, i) => {
+          const n = hash32('h' + i), it = pool[n % pool.length], day = Math.floor(new Date(y - (i % 5 === 4 ? 1 : 0), 0, 1) / 1000) + (n >> 4) % 330 * 86400;
+          return { historyKey: 'h' + i, ratingKey: it.ratingKey, type: it.type, title: it.title, grandparentTitle: it.grandparentTitle,
+            grandparentKey: it.grandparentRatingKey && `/library/metadata/${it.grandparentRatingKey}`, viewedAt: day + (n >> 9) % 30000 + 64800, accountID: i % 4 === 3 ? 2 : 1 };
+        }).filter(e => e.viewedAt >= (+q.get('viewedAt>') || 0) && e.viewedAt <= (+q.get('viewedAt<') || Infinity))
+          .sort(cmp('viewedAt', q.get('sort') !== 'viewedAt:asc'));
+        return { size: list.length, Metadata: list.slice(0, +(q.get('X-Plex-Container-Size') || list.length)) };
+      }
+      if (/^\/library\/metadata\/\w+,/.test(path)) return { Metadata: path.split('/').pop().split(',').map(k => items[k]).filter(Boolean) };
       m = path.match(/^\/library\/metadata\/(\w+)(?:\/(children|similar|allLeaves|extras))?$/);
       if (m && items[m[1]]) {
         if (m[2] === 'extras') return { Metadata: extras[m[1]] || [] };
@@ -1129,7 +1164,8 @@ async function itemView(key) {
   if (similar?.Metadata?.length) below += row('More like this', similar.Metadata);
 
   const genres = it.Genre?.length ? `<div class="chips">${it.Genre.map(g => `<span>${esc(g.tag)}</span>`).join('')}</div>` : '';
-  const credits = [['Directed by', it.Director, 'director'], ['Written by', it.Writer, 'writer'], ['Studio', it.studio && [{ tag: it.studio }]]]
+  const credits = [['Directed by', it.Director, 'director'], ['Written by', it.Writer, 'writer'], ['Studio', it.studio && [{ tag: it.studio }]],
+    ...fileInfo(it).map(([k, v]) => [k, [{ tag: v }]])]
     .filter(([, v]) => v?.length).map(([k, v, kind]) => `<div><dt>${k}</dt><dd>${v.slice(0, 3).map(x => {
       if (x.id) known.set(String(x.id), x);
       return kind && x.id ? `<a href="${personHref(x, kind)}">${esc(x.tag)}</a>` : esc(x.tag);
@@ -1140,6 +1176,20 @@ async function itemView(key) {
       <div>${headline(it, true)}${genres}<p class="summary full">${esc(it.summary)}</p>${resume(it)}${actions(it, false, up)}
       ${credits ? `<dl class="credits">${credits}</dl>` : ''}</div></article>${below}`,
   };
+}
+
+// What the file is: picture, sound, container, size. Only movies, episodes and extras have one.
+const size = b => b >= 1e9 ? `${(b / 2 ** 30).toFixed(1)} GB` : `${Math.round(b / 2 ** 20)} MB`;
+function fileInfo(it) {
+  const m = it.Media?.[0], pt = m?.Part?.[0], st = pt?.Stream || [];
+  if (!m || !playable(it)) return [];
+  const v = st.find(s => s.streamType === 1), a = st.find(s => s.streamType === 2 && s.selected) || st.find(s => s.streamType === 2);
+  return [
+    ['Video', v?.displayTitle && (v.displayTitle.includes('(') || !v.codec ? v.displayTitle : `${v.displayTitle} (${v.codec.toUpperCase()})`) || [resLabel(m.videoResolution), m.videoCodec?.toUpperCase()].filter(Boolean).join(' ')],
+    ['Audio', a?.displayTitle || [m.audioCodec?.toUpperCase(), chLabel(m.audioChannels)].filter(Boolean).join(' ')],
+    ['File', [m.container?.toUpperCase(), pt?.size && size(pt.size), m.bitrate && `${(m.bitrate / 1000).toFixed(1)} Mbps`].filter(Boolean).join(', ')
+      + (it.Media.length > 1 ? `, ${it.Media.length - 1} more ${it.Media.length > 2 ? 'versions' : 'version'}` : '')],
+  ].filter(x => x[1]);
 }
 
 // Everything on the server with this actor, director or writer, one row per library
@@ -1155,6 +1205,95 @@ async function personView(id, qs) {
     html: `<div class="page"><header class="person-head"><div class="face" style="background:hsl(${hash32(who.tag) % 360} 28% 26%)">${personFace(who)}</div>
       <div><h1>${esc(who.tag)}</h1><p class="muted" style="margin-top:8px">${n ? `${role} ${n} ${n === 1 ? 'title' : 'titles'} on your server` : `Nothing on your server lists ${esc(who.tag)}.`}</p></div></header>
       ${libs.map((l, i) => found[i].length ? row(l.title, found[i]) : '').join('')}</div>`,
+  };
+}
+
+// A year of watching, from the server's play history: hours, top shows, movies, genres and when you watch.
+// Hours count every play at the title's full length (history doesn't record how much of it was seen);
+// titles since deleted from the server keep only their names, so they count at the average length of what's left.
+const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString([], { month: 'short' }));
+const DAYS = Array.from({ length: 7 }, (_, i) => new Date(2001, 0, i + 1).toLocaleDateString([], { weekday: 'short' })); // Jan 1 2001 was a Monday
+const hrs = ms => { const h = ms / 36e5; return h >= 10 ? Math.round(h).toLocaleString() : h.toFixed(1).replace(/\.0$/, ''); };
+async function yearView(y, qs) {
+  const now = new Date().getFullYear(), year = +y || now, p = new URLSearchParams(qs || '');
+  const from = new Date(year, 0, 1) / 1000, to = new Date(year + 1, 0, 1) / 1000 - 1;
+  const [h, acc, first] = await Promise.all([
+    pms(`/status/sessions/history/all?sort=viewedAt:desc&viewedAt>=${from}&viewedAt<=${to}&X-Plex-Container-Size=20000`),
+    pms('/accounts').catch(() => ({})),
+    pms('/status/sessions/history/all?sort=viewedAt:asc&X-Plex-Container-Size=1').catch(() => ({})),
+  ]);
+  const all = h.Metadata || [], counts = {};
+  all.forEach(e => { counts[e.accountID] = (counts[e.accountID] || 0) + 1; });
+  const who = p.get('who') ?? (counts[1] ? '1' : 'all'); // account 1 is the server owner
+  const list = who === 'all' ? all : all.filter(e => String(e.accountID) === who);
+
+  // history entries only carry titles: lengths and genres come from the items themselves, 100 per request
+  const meta = new Map(), fetchMeta = keys => Promise.all(Array.from({ length: Math.ceil(keys.length / 100) }, (_, i) =>
+    pms(`/library/metadata/${keys.slice(i * 100, i * 100 + 100).join(',')}`).then(r => r.Metadata?.forEach(m => meta.set(String(m.ratingKey), m)), () => {})));
+  await fetchMeta([...new Set(list.filter(e => e.ratingKey).map(e => String(e.ratingKey)))]);
+  const plays = list.map(e => { const m = meta.get(String(e.ratingKey));
+    return { e, m, ms: m?.duration || 0, show: e.type === 'episode' ? String(m?.grandparentRatingKey ?? e.grandparentKey?.split('/').pop() ?? `t:${e.grandparentTitle}`) : null }; });
+  for (const type of ['movie', 'episode']) {
+    const known = plays.filter(x => x.e.type === type && x.ms), avg = known.length ? known.reduce((a, x) => a + x.ms, 0) / known.length : type === 'movie' ? 66e5 : 27e5;
+    plays.forEach(x => { if (x.e.type === type && !x.ms) x.ms = avg; });
+  }
+  await fetchMeta([...new Set(plays.map(x => x.show).filter(k => k && !k.startsWith('t:') && !meta.has(k)))]);
+
+  const firstYear = Math.min(now, new Date((first.Metadata?.[0]?.viewedAt ?? Date.now() / 1000) * 1000).getFullYear());
+  const years = Array.from({ length: Math.min(6, now - firstYear + 1) }, (_, i) => now - i);
+  const link = (yy, w) => `#/year/${yy}${w !== undefined ? `?who=${w}` : ''}`;
+  const acctName = Object.fromEntries((acc.Account || []).map(a => [a.id, a.name]));
+  const ids = Object.keys(counts).sort((a, b) => counts[b] - counts[a]);
+  const head = `<header class="page-head"><div><h1>${year} in review</h1><p class="muted">From the watch history on ${esc(DEMO ? 'the sample server' : store.get('server').name)}.</p></div>
+    ${years.length > 1 ? `<nav class="tools" aria-label="Year">${years.map(yy => `<a class="toggle" href="${link(yy, p.get('who') ?? undefined)}"${yy === year ? ' aria-current="page"' : ''}>${yy}</a>`).join('')}</nav>` : ''}</header>
+    ${ids.length > 1 ? `<nav class="tools yr-who" aria-label="Whose history">${[['all', 'Everyone'], ...ids.map(id => [id, acctName[id] || 'Unnamed account'])].map(([id, n]) =>
+      `<a class="toggle" href="${link(year, id)}"${id === who ? ' aria-current="page"' : ''}>${esc(n)}</a>`).join('')}</nav>` : ''}`;
+  if (!plays.length) return { view: 'lib', art: null, html: `<div class="page">${head}<p class="muted" style="margin-top:32px">Nothing was watched in ${year}${who !== 'all' ? ' on this account' : ''}.</p></div>` };
+
+  const total = plays.reduce((a, x) => a + x.ms, 0), eps = plays.filter(x => x.show), movies = plays.filter(x => x.e.type === 'movie');
+  const showTitle = k => meta.get(k)?.title || eps.find(x => x.show === k)?.e.grandparentTitle;
+  const tally = (xs, key, val = x => x.ms) => { const o = new Map(); xs.forEach(x => { const k = key(x); if (k != null) o.set(k, (o.get(k) || 0) + val(x)); }); return o; };
+  const shows = [...tally(eps, x => x.show, () => 1)].sort((a, b) => b[1] - a[1]);
+  // a show that was deleted and added again has new ids: find it again by its title
+  sections ??= (await pms('/library/sections')).Directory || [];
+  await Promise.all(shows.slice(0, 15).filter(([k]) => k.startsWith('t:')).map(([k]) => Promise.all(sections.filter(l => l.type === 'show').map(l =>
+    pms(`/library/sections/${l.key}/all?title=${encodeURIComponent(k.slice(2))}`).then(r => r.Metadata?.find(m => m.title === k.slice(2)), () => null)))
+    .then(found => { const m = found.find(Boolean); if (m) meta.set(k, m); })));
+  const seenMovies = [...new Map(movies.filter(x => x.m).map(x => [x.m.ratingKey, x.m])).values()], movieN = new Set(movies.map(x => x.e.ratingKey || x.e.title)).size;
+  const genres = [];
+  plays.forEach(x => (x.show ? meta.get(x.show) : x.m)?.Genre?.slice(0, 2).forEach(g => genres.push([g.tag, x.ms])));
+  const byGenre = [...genres.reduce((o, [g, v]) => o.set(g, (o.get(g) || 0) + v), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const byMonth = Array(12).fill(0), byDay = Array(7).fill(0);
+  plays.forEach(x => { const d = new Date(x.e.viewedAt * 1000); byMonth[d.getMonth()] += x.ms; byDay[(d.getDay() + 6) % 7] += x.ms; });
+  const binge = [...tally(eps, x => `${new Date(x.e.viewedAt * 1000).toDateString()}|${x.show}`, () => 1)].sort((a, b) => b[1] - a[1])[0];
+  const bShow = binge && showTitle(binge[0].split('|')[1]), bDate = binge && new Date(binge[0].split('|')[0]);
+  const topMonth = byMonth.indexOf(Math.max(...byMonth)), topDay = byDay.indexOf(Math.max(...byDay));
+
+  // one series per chart, so plain gold bars, no legend; the tallest bar carries its value, the rest show it on hover
+  const cols = (vals, labels, full) => { const max = Math.max(...vals) || 1;
+    return `<div class="cols">${vals.map((v, i) => `<div title="${full[i]}: ${hrs(v)} h" aria-label="${full[i]}: ${hrs(v)} hours">${v === max ? `<b>${hrs(v)} h</b>` : ''}<i style="height:${v / max * 85}%"></i><small aria-hidden="true">${labels[i]}</small></div>`).join('')}</div>`; };
+  const monthNames = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString([], { month: 'long' }));
+  const dayNames = Array.from({ length: 7 }, (_, i) => new Date(2001, 0, i + 1).toLocaleDateString([], { weekday: 'long' }));
+  const gMax = byGenre[0]?.[1] || 1;
+  const facts = [
+    shows.length && `Most watched show: <strong>${esc(showTitle(shows[0][0]))}</strong>, ${shows[0][1]} ${shows[0][1] === 1 ? 'episode' : 'episodes'}.`,
+    bShow && binge[1] > 2 && `Biggest binge: <strong>${binge[1]} episodes of ${esc(bShow)}</strong> on ${bDate.toLocaleDateString([], { day: 'numeric', month: 'long' })}.`,
+    `Most watched month: <strong>${monthNames[topMonth]}</strong>, ${hrs(byMonth[topMonth])} hours. Favourite day: <strong>${dayNames[topDay]}</strong>.`,
+  ].filter(Boolean).join(' ');
+  const stat = (n, label) => `<div><b>${n}</b><span>${label}</span></div>`;
+  return {
+    view: 'lib', art: artOf(meta.get(shows[0]?.[0]) || seenMovies[0]),
+    html: `<div class="page">${head}
+      <div class="yr-stats">${stat(hrs(total), 'hours watched')}${stat(movieN, movieN === 1 ? 'movie' : 'movies')}${stat(eps.length, eps.length === 1 ? 'episode' : 'episodes')}${stat(shows.length, shows.length === 1 ? 'show' : 'shows')}</div>
+      <p class="yr-facts">${facts}</p>
+      ${shows.some(([k]) => meta.get(k)) ? row('Top shows', []).replace('<div class="scroller"></div>', `<div class="scroller">${shows.slice(0, 15).filter(([k]) => meta.get(k)).map(([k, n]) =>
+        card(meta.get(k)).replace(/<div class="s">.*?<\/div>/, `<div class="s">${n} ${n === 1 ? 'episode' : 'episodes'}</div>`)).join('')}</div>`) : ''}
+      ${seenMovies.length ? row('Movies you watched', seenMovies) : ''}
+      <div class="yr-charts">
+        <section><h2>Hours by month</h2>${cols(byMonth, MONTHS, monthNames)}</section>
+        <section><h2>Hours by day of the week</h2>${cols(byDay, DAYS, dayNames)}</section>
+        ${byGenre.length ? `<section><h2>Top genres</h2><div class="hbars">${byGenre.map(([g, v]) => `<div><span>${esc(g)}</span><i style="width:${v / gMax * 100}%"></i><span>${hrs(v)} h</span></div>`).join('')}</div></section>` : ''}
+      </div></div>`,
   };
 }
 
@@ -1249,6 +1388,7 @@ const ROUTES = [
   [/^#\/profiles$/, profilesView],
   [/^#\/person\/(\w+)(?:\?(.*))?$/, personView],
   [/^#\/activity$/, activityView],
+  [/^#\/year(?:\/(\d{4}))?(?:\?(.*))?$/, yearView],
 ];
 
 function renderRail(hash) {
@@ -1256,13 +1396,13 @@ function renderRail(hash) {
     const s = DEMO ? { name: 'Sample library' } : store.get('server');
     rail.innerHTML = `<a class="brand" href="#/">${ICON.mark}<span>Marquee</span></a>
       <label class="search">${ICON.search}<input type="search" placeholder="Search" aria-label="Search your libraries" data-search autocomplete="off"><kbd>/</kbd></label>
-      <nav><a href="#/">${ICON.home}Home</a><a href="#/playlists">${ICON.list}Playlists</a><a href="#/activity">${ICON.live}Now playing</a><p class="group">Libraries</p>${sections.map(x => `<a href="#/lib/${x.key}">${ICON[x.type] || ICON.movie}${esc(x.title)}</a>`).join('')}</nav>
+      <nav><a href="#/">${ICON.home}Home</a><a href="#/playlists">${ICON.list}Playlists</a><a href="#/activity">${ICON.live}Now playing</a><a href="#/year">${ICON.chart}Year in review</a><p class="group">Libraries</p>${sections.map(x => `<a href="#/lib/${x.key}">${ICON[x.type] || ICON.movie}${esc(x.title)}</a>`).join('')}</nav>
       <div class="foot"><a class="who" href="#/profiles" title="Switch profile"><i style="background:hsl(${hash32(me()?.title || '') % 360} 30% 28%)">${face(me())}</i><span>${esc(me()?.title || 'Profiles')}</span></a>
         <span class="srv">${ICON.server}${esc(s.name)}</span>
         ${DEMO ? '<button data-action="leave-demo">Sign in with Plex</button>' : '<button data-action="switch">Switch server</button><button data-action="signout">Sign out</button>'}</div>`;
     if (!me()) tv('/user').then(u => { store.set('user', { uuid: u.uuid, title: u.title || u.username, thumb: u.thumb }); rail.innerHTML = ''; renderRail(location.hash); }).catch(() => {});
   }
-  const cur = hash.match(/^#\/lib\/\w+/)?.[0] ?? (/^#\/?$/.test(hash) ? '#/' : /^#\/playlists?\b/.test(hash) ? '#/playlists' : hash === '#/activity' ? '#/activity' : null);
+  const cur = hash.match(/^#\/lib\/\w+/)?.[0] ?? (/^#\/?$/.test(hash) ? '#/' : /^#\/playlists?\b/.test(hash) ? '#/playlists' : hash === '#/activity' ? '#/activity' : /^#\/year\b/.test(hash) ? '#/year' : null);
   rail.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === cur));
   const input = $('[data-search]', rail), q = hash.match(/^#\/search\/(.+)$/)?.[1];
   if (document.activeElement !== input) input.value = q ? decodeURIComponent(q) : '';
@@ -1510,10 +1650,31 @@ const pos = () => P.offset + (video.currentTime || 0);
 const total = () => DEMO ? (video.duration || 0) : (P.it?.duration || 0) / 1000;
 const marker = type => P.it?.Marker?.find(m => m.type === type);
 
+// The audio and subtitle language picked on one episode carries over to the rest of the show (remembered in this browser)
+const trackKey = s => [s.languageCode || s.language || s.displayTitle, !!s.forced, !!s.hearingImpaired].join('|');
+async function applyTracks(it) {
+  const pref = it.type === 'episode' && store.get('tracks')?.[it.grandparentRatingKey], pt = it.Media?.[0]?.Part?.[0];
+  if (!pref || !pt?.Stream) return;
+  const q = new URLSearchParams();
+  for (const [kind, type] of [['audio', 2], ['subtitle', 3]]) {
+    if (pref[kind] === undefined) continue;
+    const list = pt.Stream.filter(s => s.streamType === type), cur = list.find(s => s.selected);
+    // same language and kind (forced, SDH) first, then any track in that language; null means subtitles off
+    const want = pref[kind] && (list.find(s => trackKey(s) === pref[kind]) || list.find(s => trackKey(s).split('|')[0] === pref[kind].split('|')[0]));
+    if (want === undefined || want === cur || (!want && !cur)) continue;
+    list.forEach(s => { s.selected = s === want; });
+    q.set(`${kind}StreamID`, want?.id ?? 0);
+  }
+  if (DEMO || !q.size) return;
+  const s = store.get('server');
+  await fetch(`${s.uri}/library/parts/${pt.id}?${q}&allParts=1`, { method: 'PUT', headers: plexHeaders(s.token) }).catch(() => {});
+}
+
 async function play(rk, fromStart, q = null) {
   let it = cache.get(rk);
   if (!it) return;
   try { it = (await pms(`/library/metadata/${rk}?includeMarkers=1`)).Metadata[0]; } catch {} // full metadata: streams + intro markers
+  await applyTracks(it);
   if (P.it) teardown();
   P.it = it; P.next = null; P.nextShown = false; P.noDirect = false; P.queue = q;
   const [t] = names(it);
@@ -1779,6 +1940,10 @@ async function pickStream(kind, id) {
   const part = P.it.Media?.[0]?.Part?.[0];
   if (!part) return;
   part.Stream.filter(s => s.streamType === (kind === 'audio' ? 2 : 3)).forEach(s => { s.selected = String(s.id) === id; });
+  if (P.it.type === 'episode') {
+    const sel = part.Stream.find(s => s.streamType === (kind === 'audio' ? 2 : 3) && s.selected), all = store.get('tracks') || {}, k = P.it.grandparentRatingKey;
+    store.set('tracks', { ...all, [k]: { ...all[k], [kind]: sel ? trackKey(sel) : null } });
+  }
   renderPanel();
   if (DEMO) return kind === 'subtitle' ? loadSubs() : toast('The sample clip has one audio track. On your server this switches it.');
   const s = store.get('server');

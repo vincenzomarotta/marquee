@@ -30,12 +30,14 @@ To look around without a server, open `http://localhost:5174/?demo`.
 - Home with Continue watching, On deck and recently added rows
 - Libraries with sorting, genre/decade/resolution filters, collections, paged loading and "Surprise me" (a random pick)
 - Movie, show, season and collection pages with title logos, IMDb / Rotten Tomatoes / TMDB scores, critic reviews,
-  cast and crew pages, trailers and extras, and shuffle play for shows and seasons
+  cast and crew pages, trailers and extras, file details (video, audio, size), and shuffle play for shows and seasons
 - Playlists, a card menu (mark watched, go to show, add to playlist) and Plex Home profiles
 - Player: direct play when the browser can decode the file, otherwise the server converts it; quality,
   audio and subtitle choice, browser-drawn subtitle files with timing adjustment, playback speed,
-  skip intro and credits, up next across seasons, sleep timer, preview thumbnails, mini player
+  skip intro and credits, up next across seasons, sleep timer, preview thumbnails, mini player;
+  the audio and subtitle language you pick carries over to the rest of the show
 - Now playing: what's streaming from your server
+- Year in review: hours watched, top shows, movies, genres and busiest months and days, per profile
 - Installable as an app (Chrome: "Install Marquee" in the address bar)
 
 ## Notes
