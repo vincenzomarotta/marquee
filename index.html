@@ -472,7 +472,9 @@ const store = {
   get: k => JSON.parse(localStorage.getItem('mq.' + k) ?? 'null'),
   set: (k, v) => v == null ? localStorage.removeItem('mq.' + k) : localStorage.setItem('mq.' + k, JSON.stringify(v)),
 };
-if (!store.get('cid')) store.set('cid', crypto.randomUUID());
+// crypto.randomUUID only exists on localhost/HTTPS; a plain http://<LAN address> page needs the fallback
+const uuid = () => crypto.randomUUID?.() ?? ([1e7] + -1e3 + -4e3 + -8e3 + -1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+if (!store.get('cid')) store.set('cid', uuid());
 
 const svg = (d, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
@@ -1477,7 +1479,7 @@ async function load(from) {
     // `offset` only tells the transcoder where to begin, so position math needs no shift.
     P.offset = 0;
     P.start = Math.max(0, Math.floor(from));
-    P.session = crypto.randomUUID();
+    P.session = uuid();
     const q = new URLSearchParams({
       path: `/library/metadata/${P.it.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'hls', fastSeek: 1,
       directPlay: 0, directStream: 1, directStreamAudio: 1, videoQuality: 100, maxVideoBitrate: P.bitrate, ...(res && { videoResolution: res }),
